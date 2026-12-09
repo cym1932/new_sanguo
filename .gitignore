@@ -1,0 +1,11 @@
+# Python / 本地环境
+.venv/
+.dsh-pyenv/
+__pycache__/
+*.pyc
+
+# 引擎目录（体积大，属于本地工具）
+Godot_v4.7.2-stable_mono_win64/
+
+# 工具与素材目录：内容由各自目录内的 .gitignore 排除
+# （只保留目录里的 .gitignore 本身）
