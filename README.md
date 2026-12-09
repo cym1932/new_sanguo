@@ -131,9 +131,11 @@ E:\新三国志\
 ### 基础用法
 
 ```python
+import sys
+sys.path.insert(0, "tools")
 from general_attribute_calculator import GeneralAttributeCalculator
 
-calc = GeneralAttributeCalculator('sanguo11_generals_data.json')
+calc = GeneralAttributeCalculator("assets/sanguo11_generals_data.json")
 
 # 获取关羽30岁时的全属性
 attrs = calc.get_all_attributes_at_age('guanyu', 30)
