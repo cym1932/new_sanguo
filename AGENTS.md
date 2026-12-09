@@ -7,6 +7,8 @@
   - 禁止使用 `git reset --hard`、`git checkout -- <file>`、`git restore`、`git revert` 等方式覆盖用户改动。
   - 不要改写历史（`git commit --amend`、`git rebase` 等）除非用户明确要求。
 - 如遇冲突，先保留用户改动并询问，不要擅自丢弃。
+- 远端仓库：`new_sanguo`（GitHub）。配置好账号后，每轮提交完成后执行 `git push`；
+  网络或登录不可用时说明原因并跳过推送，不要删除或重建远端仓库。
 
 ## 目录
 
