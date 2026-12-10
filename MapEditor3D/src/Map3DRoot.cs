@@ -26,6 +26,8 @@ public partial class Map3DRoot : Node3D
 	private const float DragThresholdPx = 10f;
 	/// <summary>左键按住超过该时长后，拖拽才开始平移地图。</summary>
 	private const float DragArmSeconds = 0.05f;
+	/// <summary>画笔涂抹时的重建间隔（秒），松开鼠标时总会完整重建一次。</summary>
+	private const float PaintRebuildSeconds = 0.2f;
 
 	private MapData _data;
 	private string _dataDir = "";
@@ -39,11 +41,17 @@ public partial class Map3DRoot : Node3D
 	private ToolMode _tool = ToolMode.Inspect;
 	private int _terrainValue;
 	private int _heightValue = 3;
-	private int _brushRadius = 3;
+	/// <summary>正方形画笔的边长（格）。</summary>
+	private int _brushSize = 3;
 	private bool _panning;
 	private bool _rotating;
 
-	// 左键手势：按下 -> (移动>10px 为拖拽 / 否则为点击或长按)
+	// 画笔：按下即开始涂抹，拖动时连续涂抹，不参与点击/拖拽判定
+	private bool _painting;
+	private bool _dirty;
+	private float _rebuildAccum;
+
+	// 普通左键手势：按下 -> (移动超过阈值为拖拽 / 否则为点击或长按)
 	private bool _leftDown;
 	private bool _leftDragging;
 	private float _leftHeld;
@@ -88,6 +96,18 @@ public partial class Map3DRoot : Node3D
 			return;
 
 		UpdateHover();
+
+		// 画笔：按住期间每帧涂抹鼠标所在格子周围的正方形区域
+		if (_painting && _hasHover && ApplyBrush(_hoverCx, _hoverRow))
+			_dirty = true;
+
+		if (_dirty)
+		{
+			_rebuildAccum += dt;
+			if (!_painting || _rebuildAccum >= PaintRebuildSeconds)
+				FlushRebuild();
+		}
+
 		UpdateRing();
 
 		bool showLabels = _labelsCheck != null && _labelsCheck.ButtonPressed && _dist < 150f;
@@ -263,11 +283,27 @@ public partial class Map3DRoot : Node3D
 			case MouseButton.Left:
 				if (mb.Pressed)
 				{
-					_leftDown = true;
-					_leftDragging = false;
-					_leftHeld = 0f;
-					_leftPressPos = mb.Position;
-					_leftPending = Vector2.Zero;
+					if (IsBrushTool())
+					{
+						// 画笔：按下即涂抹，不进入点击/拖拽判定
+						_painting = true;
+						_rebuildAccum = 0f;
+						if (_hasHover && ApplyBrush(_hoverCx, _hoverRow))
+							_dirty = true;
+					}
+					else
+					{
+						_leftDown = true;
+						_leftDragging = false;
+						_leftHeld = 0f;
+						_leftPressPos = mb.Position;
+						_leftPending = Vector2.Zero;
+					}
+				}
+				else if (_painting)
+				{
+					_painting = false;
+					FlushRebuild();
 				}
 				else if (_leftDown)
 				{
@@ -280,6 +316,15 @@ public partial class Map3DRoot : Node3D
 				}
 				break;
 		}
+	}
+
+	private void FlushRebuild()
+	{
+		if (!_dirty)
+			return;
+		RebuildTerrain();
+		_dirty = false;
+		_rebuildAccum = 0f;
 	}
 
 	// ------------------------------------------------------------
@@ -351,11 +396,22 @@ public partial class Map3DRoot : Node3D
 
 	private bool IsBrushTool() => _tool == ToolMode.TerrainBrush || _tool == ToolMode.HeightBrush;
 
+	/// <summary>
+	/// 正方形画笔覆盖的格子范围（闭区间）。(cx, row) 为光标所在格，
+	/// 边长为奇数时光标格居中，偶数时偏向左下。未裁剪（用于显示）。
+	/// </summary>
+	private void BrushRectRaw(int cx, int row, out int x0, out int r0)
+	{
+		int ox = (_brushSize - 1) / 2;
+		x0 = cx - ox;
+		r0 = row - ox;
+	}
+
 	// ------------------------------------------------------------
 	// 交互
 	// ------------------------------------------------------------
 
-	/// <summary>左键点击 / 长按（未拖拽）：对按下位置的格子执行当前工具。</summary>
+	/// <summary>左键点击 / 长按（未拖拽）：对按下位置的格子执行当前工具（画笔已在按下时处理）。</summary>
 	private void OnLeftClick(Vector2 screenPos)
 	{
 		if (_data == null || !TryPickGround(screenPos, out Vector3 hit))
@@ -369,45 +425,32 @@ public partial class Map3DRoot : Node3D
 			case ToolMode.Inspect:
 				SelectCell(cx, lat);
 				break;
-			case ToolMode.TerrainBrush:
-			case ToolMode.HeightBrush:
-				if (ApplyBrush(hit))
-					RebuildTerrain();
-				break;
 			case ToolMode.NewCity:
 				CreateCityAt(cx, lat);
 				break;
 		}
 	}
 
-	/// <summary>以 hit 为圆心、_brushRadius 为半径（格）修改地形或高度。返回是否有改动。</summary>
-	private bool ApplyBrush(Vector3 hit)
+	/// <summary>以 (cx, row) 为光标，涂抹边长为 _brushSize 的正方形区域。返回是否有改动。</summary>
+	private bool ApplyBrush(int cx, int row)
 	{
 		if (_data == null)
 			return false;
 
 		int w = _data.Width;
 		int h = _data.Height;
-		float r = _brushRadius;
-		float hx = hit.X + w * 0.5f;
-		float hz = hit.Z + h * 0.5f;
-
-		int x0 = Math.Max(0, (int)Mathf.Floor(hx - r - 1f));
-		int x1 = Math.Min(w - 1, (int)Mathf.Ceil(hx + r));
-		int r0 = Math.Max(0, (int)Mathf.Floor(hz - r - 1f));
-		int r1 = Math.Min(h - 1, (int)Mathf.Ceil(hz + r));
+		BrushRectRaw(cx, row, out int x0, out int r0);
+		int x1 = Math.Min(w - 1, x0 + _brushSize - 1);
+		int r1 = Math.Min(h - 1, r0 + _brushSize - 1);
+		x0 = Math.Max(0, x0);
+		r0 = Math.Max(0, r0);
 
 		bool changed = false;
-		for (int row = r0; row <= r1; row++)
+		for (int r = r0; r <= r1; r++)
 		{
-			for (int cx = x0; cx <= x1; cx++)
+			for (int x = x0; x <= x1; x++)
 			{
-				float dx = cx + 0.5f - hx;
-				float dz = row + 0.5f - hz;
-				if (dx * dx + dz * dz > r * r)
-					continue;
-
-				int src = (h - 1 - row) * w + cx;
+				int src = (h - 1 - r) * w + x;
 				if (_tool == ToolMode.TerrainBrush)
 				{
 					byte v = (byte)_terrainValue;
@@ -503,29 +546,29 @@ public partial class Map3DRoot : Node3D
 		if (_data == null || !_hasHover)
 		{
 			_ring.Visible = false;
+			_brushBox.Visible = false;
 			return;
 		}
 
-		bool brush = IsBrushTool();
-		float r = brush ? _brushRadius : 0.5f;
+		if (IsBrushTool())
+		{
+			// 正方形画笔光标：边长 _brushSize，中心为未裁剪的正方形中心
+			_ring.Visible = false;
+			_brushBox.Visible = true;
+			int w = _data.Width;
+			int h = _data.Height;
+			BrushRectRaw(_hoverCx, _hoverRow, out int x0, out int r0);
+			float n = _brushSize;
+			_brushBoxMesh.Size = new Vector3(n, 0.08f, n);
+			float y = _cellTop[_hoverRow * w + _hoverCx] + 0.08f;
+			_brushBox.Position = new Vector3(x0 + n * 0.5f - w * 0.5f, y, r0 + n * 0.5f - h * 0.5f);
+			return;
+		}
+
+		_brushBox.Visible = false;
 		_ring.Visible = true;
-
-		if (brush)
-		{
-			_ring.Position = _hoverPos + new Vector3(0f, 0.1f, 0f);
-		}
-		else
-		{
-			Vector3 c = FootprintWorldCenter(_hoverCx, _data.Height - 1 - _hoverRow, 1, 1);
-			_ring.Position = c + new Vector3(0f, 0.1f, 0f);
-		}
-
-		if (!Mathf.IsEqualApprox(_ringRadiusShown, r))
-		{
-			_ringMesh.TopRadius = r;
-			_ringMesh.BottomRadius = r;
-			_ringRadiusShown = r;
-		}
+		Vector3 c = FootprintWorldCenter(_hoverCx, _data.Height - 1 - _hoverRow, 1, 1);
+		_ring.Position = c + new Vector3(0f, 0.1f, 0f);
 	}
 
 	// ------------------------------------------------------------
@@ -550,6 +593,8 @@ public partial class Map3DRoot : Node3D
 		_selLat = -1;
 		_leftDown = false;
 		_leftDragging = false;
+		_painting = false;
+		_dirty = false;
 
 		RebuildTerrain();
 		RebuildCities();

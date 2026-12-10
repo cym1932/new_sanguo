@@ -71,9 +71,9 @@ public partial class Map3DRoot
 		_heightOpt.ItemSelected += i => _heightValue = HeightValues[(int)i];
 		box.AddChild(Row("高度", _heightOpt));
 
-		_radiusSpin = MakeSpin(1, 40, _brushRadius);
-		_radiusSpin.ValueChanged += v => _brushRadius = (int)v;
-		box.AddChild(Row("半径(格)", _radiusSpin));
+		_radiusSpin = MakeSpin(1, 40, _brushSize);
+		_radiusSpin.ValueChanged += v => _brushSize = (int)v;
+		box.AddChild(Row("边长(格)", _radiusSpin));
 
 		// ---- 显示 ----
 		box.AddChild(Title("显示"));
@@ -133,7 +133,7 @@ public partial class Map3DRoot
 		box.AddChild(new Label
 		{
 			AutowrapMode = TextServer.AutowrapMode.WordSmart,
-			Text = "操作：左键点击/长按=当前工具；左键拖动（移动超10像素）=平移；右键拖动=平移；中键拖动=旋转视角；" +
+			Text = "操作：画笔工具下左键按住拖动=连续涂抹；其他工具下左键点击/长按=选格或新建，左键拖动（移动超10像素）=平移；右键拖动=平移；中键拖动=旋转视角；" +
 				   "WASD/方向键=平移；Q/E=旋转；滚轮=缩放。",
 		});
 	}
@@ -144,8 +144,8 @@ public partial class Map3DRoot
 		string hint = t switch
 		{
 			ToolMode.Inspect => "查看：左键点击或长按选格；落在城池上会选中该城。",
-			ToolMode.TerrainBrush => "地形画笔：左键点击或长按在按下位置涂抹所选地形。",
-			ToolMode.HeightBrush => "高度画笔：左键点击或长按在按下位置设置所选高度等级。",
+			ToolMode.TerrainBrush => "地形画笔：左键按住拖动连续涂抹所选地形（正方形画笔，边长见“边长”）。",
+			ToolMode.HeightBrush => "高度画笔：左键按住拖动连续设置所选高度等级（正方形画笔，边长见“边长”）。",
 			ToolMode.NewCity => "新建城池：左键点击格子新建一座城池。",
 			_ => "",
 		};

@@ -33,7 +33,8 @@ public partial class Map3DRoot
 	private Node3D _citiesRoot;
 	private MeshInstance3D _ring;
 	private CylinderMesh _ringMesh;
-	private float _ringRadiusShown = -1f;
+	private MeshInstance3D _brushBox;
+	private BoxMesh _brushBoxMesh;
 	private MeshInstance3D _selBox;
 	private BoxMesh _selBoxMesh;
 
@@ -132,6 +133,12 @@ public partial class Map3DRoot
 		_ringMesh.Material = _ringMat;
 		_ring = new MeshInstance3D { Name = "Cursor", Mesh = _ringMesh, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
 		AddChild(_ring);
+
+		// 正方形画笔光标（边长由 _brushSize 决定，每帧更新尺寸）
+		_brushBoxMesh = new BoxMesh { Size = new Vector3(1f, 0.08f, 1f) };
+		_brushBoxMesh.Material = _ringMat;
+		_brushBox = new MeshInstance3D { Name = "BrushSquare", Mesh = _brushBoxMesh, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+		AddChild(_brushBox);
 
 		_selBoxMesh = new BoxMesh { Size = new Vector3(1f, 0.12f, 1f) };
 		_selBoxMesh.Material = _selMat;
