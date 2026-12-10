@@ -9,39 +9,38 @@
       "所有 *_ratio 相对于标准值 S 计算，结果取整",
       "初始值 init = round(S * init_ratio)，为登场年龄时的数值",
       "顶峰值 peak = min(round(S * peak_ratio), S - 1)，在 peak_age 达到",
-      "登场年龄 debut_age = 登场年 - 出生年；登场即达到或超过顶峰年龄时，初始值取顶峰值，不再成长",
-      "18 岁（登场年龄）到顶峰年龄之间线性成长",
+      "18 岁到顶峰年龄之间线性成长",
       "上限 cap = round(S * cap_ratio)，为战斗成长的绝对上限",
       "衰减：decay_start_age 前保持顶峰；decay_start_age 至 decay_end_age 线性下降；总降幅 decay_amount = round(S * decay_ratio)；decay_end_age 后保持不变",
       "修正模板按 名将 → 主属性 → 早衰 的顺序叠加（名将与主属性互斥，早衰可与二者叠加）"
     ]
   },
   "generic": {
-    "统率": { "init_ratio": 0.83, "peak_ratio": 0.98, "peak_age": 34, "cap_ratio": 1.05, "decay_start_age": 50, "decay_end_age": 80, "decay_ratio": 0.20 },
-    "武力": { "init_ratio": 0.82, "peak_ratio": 0.97, "peak_age": 27, "cap_ratio": 1.05, "decay_start_age": 40, "decay_end_age": 70, "decay_ratio": 0.30 },
-    "智力": { "init_ratio": 0.80, "peak_ratio": 0.97, "peak_age": 35, "cap_ratio": 1.05, "decay_start_age": 50, "decay_end_age": 80, "decay_ratio": 0.20 },
-    "政治": { "init_ratio": 0.80, "peak_ratio": 0.97, "peak_age": 35, "cap_ratio": 1.05, "decay_start_age": 52, "decay_end_age": 90, "decay_ratio": 0.16 },
-    "魅力": { "init_ratio": 0.80, "peak_ratio": 0.96, "peak_age": 32, "cap_ratio": 1.05, "decay_start_age": 50, "decay_end_age": 70, "decay_ratio": 0.20 }
+    "统率": { "init_ratio": 0.7, "peak_ratio": 0.90, "peak_age": 38, "cap_ratio": 1.05, "decay_start_age": 55, "decay_end_age": 80, "decay_ratio": 0.15 },
+    "武力": { "init_ratio": 0.9, "peak_ratio": 0.95, "peak_age": 27, "cap_ratio": 1.05, "decay_start_age": 40, "decay_end_age": 65, "decay_ratio": 0.30 },
+    "智力": { "init_ratio": 0.80, "peak_ratio": 0.95, "peak_age": 35, "cap_ratio": 1.05, "decay_start_age": 50, "decay_end_age": 80, "decay_ratio": 0.20 },
+    "政治": { "init_ratio": 0.75, "peak_ratio": 0.95, "peak_age": 40, "cap_ratio": 1.05, "decay_start_age": 58, "decay_end_age": 90, "decay_ratio": 0.15 },
+    "魅力": { "init_ratio": 0.80, "peak_ratio": 0.97, "peak_age": 32, "cap_ratio": 1.05, "decay_start_age": 50, "decay_end_age": 70, "decay_ratio": 0.30 }
   },
   "main_attribute_modifier": {
     "description": "普通武将中标准值最高的属性套用：成长更快、衰减更慢、上限更高",
-    "init_ratio_add": 0.02,
-    "peak_ratio": 0.99,
+    "init_ratio_add": 0.03,
+    "peak_ratio": 0.98,
     "peak_age_add": -3,
-    "cap_ratio": 1.10,
-    "decay_start_age_add": 6,
-    "decay_amount_multiplier": 0.5
+    "cap_ratio": 1.08,
+    "decay_start_age_add": 5,
+    "decay_amount_multiplier": 0.6
   },
   "early_decay_modifier": {
     "description": "早衰模板：适用于女性武将的魅力，以及寿命较短（死亡年-出生年 ≤ 50）的武将的全部属性；仅衰减开始年龄提前，其余不变",
     "lifespan_threshold": 50,
     "decay_start_age_add": -10,
     "female_attributes": ["魅力"],
-    "short_lived_attributes": ["统率", "武力", "智力", "政治", "魅力"]
+    "short_lived_attributes": ["统率", "武力", "智力", "政治"]
   },
   "famous_modifier": {
     "description": "名将修正（关羽、赵云等）：衰减更晚、降幅减半；名将不套用主属性模板",
-    "decay_start_age_add": 10,
+    "decay_start_age_add": 8,
     "decay_amount_multiplier": 0.5
   },
   "famous_names": [
@@ -49,7 +48,7 @@
     "曹操", "夏侯惇", "夏侯渊", "许褚", "典韦", "张辽", "徐晃", "乐进", "于禁", "张郃", "郭嘉",
     "荀彧", "程昱", "司马懿", "曹仁", "曹洪", "孙权", "周瑜", "孙策", "太史慈", "甘宁", "陆逊",
     "吕蒙", "凌统", "黄盖", "程普", "韩当", "周泰", "鲁肃", "孙坚", "袁绍", "颜良", "文丑",
-    "吕布", "董卓", "华雄", "马腾", "刘表", "公孙瓒", "华佗", "贾诩", "陈宫", "高顺", "张角", "刘璋", "孟获"
+    "吕布", "董卓", "马腾", "刘表", "公孙瓒", "贾诩", "陈宫", "高顺", "张角", "刘璋", "孟获"
   ],
   "female_names": [
     "貂蝉", "甄姬", "大乔", "小乔", "孙尚香", "蔡文姬", "黄月英", "步练师", "王异", "张春华", "徐氏", "董白", "祝融"

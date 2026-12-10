@@ -60,6 +60,31 @@ def load_ages():
     return table
 
 
+CSV = os.path.join(SRC, "..", "人物.csv")  # user-saved CSV sits next to san11/
+
+
+def load_csv_ages():
+    """人物.csv (GBK): 名前,统率,武力,知力,政治,魅力,...,生年,没年,登场,...
+    Names are readable here, so this is the primary lookup by name."""
+    import csv
+    table = {}
+    with open(CSV, encoding="gbk", newline="") as f:
+        reader = csv.reader(f)
+        next(reader)  # header
+        for row in reader:
+            if len(row) < 16 or not row[0]:
+                continue
+            name = row[0].strip()
+            try:
+                # 0 名前 | 1-5 五围 | 13 生年 | 14 没年 | 15 登场
+                birth, death = int(row[13]), int(row[14])
+            except ValueError:
+                continue
+            debut = int(row[15]) if row[15].strip().isdigit() else None  # blank 登场 allowed
+            table.setdefault(name, []).append({"birth": birth, "death": death, "debut": debut})
+    return table
+
+
 def clamp_int(x):
     return int(round(x))
 
@@ -134,7 +159,8 @@ def main():
     female_attrs = set(early_cfg["female_attributes"])
 
     generals = load_general_json()
-    ages = load_ages()
+    ages = load_ages()          # xlsx, keyed by five standard values
+    csv_ages = load_csv_ages()  # 人物.csv, keyed by name (primary)
 
     out = []
     report = Counter()
@@ -142,22 +168,37 @@ def main():
     for g in generals:
         name = g["name"]
         S = {a: int(g[KEY[a]]) for a in ATTRS}
-        rec_list = ages.get(tuple(S[a] for a in ATTRS))
-        rec = rec_list[0] if rec_list else None
-        if rec is not None and len(rec_list) > 1:
+        # 1) 人物.csv by name  2) xlsx by five standard values  3) default
+        rec, age_source = None, None
+        if name in csv_ages and len(csv_ages[name]) == 1:
+            rec, age_source = csv_ages[name][0], "人物.csv"
+        else:
+            rec_list = ages.get(tuple(S[a] for a in ATTRS))
+            if rec_list and all(rec_list[0][k] is not None for k in ("birth", "death", "debut")):
+                rec, age_source = rec_list[0], "人物.xlsx"
+                if len(rec_list) > 1:
+                    dup_names.append(name)
+        if name in csv_ages and len(csv_ages[name]) > 1:
             dup_names.append(name)
-        if rec is None or rec["birth"] is None or rec["death"] is None or rec["debut"] is None:
-            # no age record matched: fall back to default debut age 18, lifespan unknown
+        if rec is None:
+            # no age record: default debut age 18, birth year and lifespan unknown
             missing_age.append(name)
-            birth = death = debut = None
+            birth = debut = None
             debut_age = DEFAULT_DEBUT_AGE
             lifespan = None
             age_source = "default_debut_age_18"
         else:
-            birth, death, debut = int(rec["birth"]), int(rec["death"]), int(rec["debut"])
-            debut_age = debut - birth
+            birth = int(rec["birth"])
+            death = int(rec["death"])
             lifespan = death - birth
-            age_source = "xlsx"
+            if rec["debut"] is None:
+                # birth and death known but 登场 blank: assume debut at default age
+                debut_age = DEFAULT_DEBUT_AGE
+                debut = birth + DEFAULT_DEBUT_AGE
+                age_source = age_source + "(登场缺失，默认18岁)"
+            else:
+                debut = int(rec["debut"])
+                debut_age = debut - birth
 
         # main attribute = highest standard value; ties resolved by ATTRS order
         top = max(ATTRS, key=lambda a: (S[a], -ATTRS.index(a)))
@@ -196,7 +237,7 @@ def main():
             "name": name,
             "年龄数据来源": age_source,
             "出生年": birth,
-            "死亡年": death,
+            "寿命": lifespan,
             "登场年": debut,
             "登场年龄": debut_age,
             "growth_profile": {
