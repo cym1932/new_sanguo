@@ -16,6 +16,9 @@ from collections import Counter
 
 import openpyxl
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from name_split import split_name  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "..", ".dsh-pyenv", "koei_san_data", "san11")
 GENERAL_JSON = os.path.join(SRC, "general.json")
@@ -257,9 +260,12 @@ def main():
             report["short_lived"] += 1
 
         intro_info = INTRO.get(g["id"], {})
+        surname, given = split_name(name)
         out.append({
             "id": g["id"],
             "name": name,
+            "姓": surname,
+            "名": given,
             "字": intro_info.get("字", ""),
             "介绍": intro_info.get("介绍", ""),
             "出生年": birth,

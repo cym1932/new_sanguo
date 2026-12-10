@@ -37,7 +37,9 @@ public partial class GeneralEditor : Control
 	private Tree _tree;
 
 	private Label _profileLabel;
-	private LineEdit _nameEdit;
+	private LineEdit _surnameEdit;
+	private LineEdit _givenEdit;
+	private Label _fullNameLabel;
 	private LineEdit _ziEdit;
 	private TextEdit _introEdit;
 	private LineEdit _birthEdit;
@@ -58,10 +60,13 @@ public partial class GeneralEditor : Control
 		public Func<GeneralRecord, IComparable> Key;
 	}
 
+	// 表格中第一个属性列的索引：0姓 1名 2字 3登场年龄 4出生年 5寿命 之后是五项属性
+	private const int AttrStartColumn = 6;
+
 	public override void _Ready()
 	{
-		BuildUi();
 		_columns = BuildColumns();
+		BuildUi();
 		_pathEdit.Text = DefaultDataPath();
 		LoadData();
 	}
@@ -136,7 +141,8 @@ public partial class GeneralEditor : Control
 	{
 		var cols = new List<Column>
 		{
-			new() { Title = "名字", Text = g => g.Name, Key = g => g.Name ?? "" },
+			new() { Title = "姓", Text = g => g.Surname ?? "", Key = g => g.Surname ?? "" },
+			new() { Title = "名", Text = g => g.GivenName ?? "", Key = g => g.GivenName ?? "" },
 			new() { Title = "字", Text = g => g.Zi ?? "", Key = g => g.Zi ?? "" },
 			new() { Title = "登场年龄", Text = g => g.DebutAge.ToString(), Key = g => g.DebutAge },
 			new() { Title = "出生年", Text = g => g.BirthYear?.ToString() ?? "", Key = g => g.BirthYear ?? int.MinValue },
@@ -208,7 +214,7 @@ public partial class GeneralEditor : Control
 		for (int c = 0; c < _columns.Length; c++)
 		{
 			var title = _columns[c].Title;
-			if (c >= 5) title += $"（{DisplayChoices[_displayIndex]}）";
+			if (c >= AttrStartColumn) title += $"（{DisplayChoices[_displayIndex]}）";
 			if (c == _sortCol) title += _sortAsc ? " ▲" : " ▼";
 			_tree.SetColumnTitle(c, title);
 		}
@@ -268,7 +274,9 @@ public partial class GeneralEditor : Control
 	{
 		_selected = g;
 		_profileLabel.Text = $"成长类型：{g.GrowthProfile?.Type ?? "-"}　主属性：{g.GrowthProfile?.MainAttribute ?? "无"}　早衰：{string.Join("、", g.GrowthProfile?.EarlyDecay ?? new List<string>())}";
-		_nameEdit.Text = g.Name ?? "";
+		_surnameEdit.Text = g.Surname ?? "";
+		_givenEdit.Text = g.GivenName ?? "";
+		_fullNameLabel.Text = g.Name ?? "";
 		_ziEdit.Text = g.Zi ?? "";
 		_introEdit.Text = g.Intro ?? "";
 		_birthEdit.Text = g.BirthYear?.ToString() ?? "";
@@ -291,7 +299,8 @@ public partial class GeneralEditor : Control
 	private void ClearDetail()
 	{
 		_profileLabel.Text = "未选择武将";
-		_nameEdit.Text = _ziEdit.Text = _introEdit.Text = "";
+		_surnameEdit.Text = _givenEdit.Text = _ziEdit.Text = _introEdit.Text = "";
+		_fullNameLabel.Text = "";
 		_birthEdit.Text = _lifeEdit.Text = _debutEdit.Text = _debutAgeEdit.Text = "";
 		for (int f = 0; f < FieldNames.Length; f++)
 			for (int a = 0; a < AttrNames.Length; a++)
@@ -305,9 +314,10 @@ public partial class GeneralEditor : Control
 	private void OnApply()
 	{
 		if (_selected == null) return;
-		if (string.IsNullOrWhiteSpace(_nameEdit.Text))
+		// 名是必填项；姓可以为空（如小乔、祝融这类无姓的名字）
+		if (string.IsNullOrWhiteSpace(_givenEdit.Text))
 		{
-			SetStatus("名字不能为空", true);
+			SetStatus("名不能为空（姓可留空）", true);
 			return;
 		}
 		if (!TryParseOptionalInt(_birthEdit.Text, out var birth)
@@ -319,7 +329,10 @@ public partial class GeneralEditor : Control
 			return;
 		}
 
-		_selected.Name = _nameEdit.Text.Trim();
+		_selected.Surname = _surnameEdit.Text.Trim();
+		_selected.GivenName = _givenEdit.Text.Trim();
+		_selected.Name = _selected.Surname + _selected.GivenName;
+		_fullNameLabel.Text = _selected.Name;
 		_selected.Zi = _ziEdit.Text.Trim();
 		_selected.Intro = _introEdit.Text.Trim();
 		_selected.BirthYear = birth;
@@ -426,11 +439,11 @@ public partial class GeneralEditor : Control
 			HideRoot = true,
 			SelectMode = Tree.SelectModeEnum.Row,
 			ColumnTitlesVisible = true,
-			Columns = 10,
+			Columns = _columns.Length,
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
 			SizeFlagsVertical = SizeFlags.ExpandFill,
 		};
-		for (int c = 0; c < 10; c++) _tree.SetColumnExpand(c, c == 0 || c == 1);
+		for (int c = 0; c < _columns.Length; c++) _tree.SetColumnExpand(c, c <= 2);
 		_tree.ColumnTitleClicked += OnColumnTitleClicked;
 		_tree.ItemSelected += OnTreeItemSelected;
 		split.AddChild(_tree);
@@ -446,7 +459,11 @@ public partial class GeneralEditor : Control
 
 		var basic = new GridContainer { Columns = 2 };
 		detail.AddChild(basic);
-		_nameEdit = AddRow(basic, "名字");
+		_surnameEdit = AddRow(basic, "姓（复姓如司马，无姓则留空）");
+		_givenEdit = AddRow(basic, "名");
+		basic.AddChild(new Label { Text = "完整姓名（自动拼接）" });
+		_fullNameLabel = new Label();
+		basic.AddChild(_fullNameLabel);
 		_ziEdit = AddRow(basic, "字");
 		_birthEdit = AddRow(basic, "出生年（留空=未知）");
 		_lifeEdit = AddRow(basic, "寿命（留空=未知）");

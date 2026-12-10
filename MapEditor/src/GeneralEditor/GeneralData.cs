@@ -60,7 +60,10 @@ public class GrowthProfile
 public class GeneralRecord
 {
 	[JsonPropertyName("id")] public int Id { get; set; }
+	/// <summary>完整姓名（与 姓+名 保持一致）。</summary>
 	[JsonPropertyName("name")] public string Name { get; set; } = "";
+	[JsonPropertyName("姓")] public string Surname { get; set; } = "";
+	[JsonPropertyName("名")] public string GivenName { get; set; } = "";
 	[JsonPropertyName("字")] public string Zi { get; set; } = "";
 	[JsonPropertyName("介绍")] public string Intro { get; set; } = "";
 	[JsonPropertyName("出生年")] public int? BirthYear { get; set; }
