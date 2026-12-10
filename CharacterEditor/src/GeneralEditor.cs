@@ -184,9 +184,11 @@ public partial class GeneralEditor : Control
 		if (_sortCol >= 0 && _sortCol < _columns.Length)
 		{
 			var key = _columns[_sortCol].Key;
+			// 必须先物化成 List：OrderBy 是延迟求值，若先 _view.Clear() 再枚举，
+			// 排序的源已经被清空，结果会是空列表（列表“消失”的 bug）。
 			var sorted = _sortAsc
-				? _view.OrderBy(g => key(g))
-				: _view.OrderByDescending(g => key(g));
+				? _view.OrderBy(g => key(g)).ToList()
+				: _view.OrderByDescending(g => key(g)).ToList();
 			_view.Clear();
 			_view.AddRange(sorted);
 		}
