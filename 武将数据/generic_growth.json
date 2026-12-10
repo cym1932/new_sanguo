@@ -1,0 +1,100 @@
+{
+  "_meta": {
+    "name": "通用武将成长模板 v1（草案，待确认）",
+    "time_unit": "年（以年龄计）",
+    "reference_standard": "三国志11 游戏内标准值（五围 A 组：统率/武力/智力/政治/魅力）",
+    "status": "draft_pending_user_confirmation",
+    "notes": [
+      "所有 *_ratio 均相对于该武将该属性的『标准值』S 计算，最终落到整数上",
+      "初始值 = round(S * init_ratio)，表示 18 岁（登场年龄）时的数值",
+      "顶峰值 = round(S * peak_ratio)，略低于标准值，在 peak_age 达到",
+      "18 岁到 peak_age 之间按线性插值成长（可在确认后改为 ease-out 曲线）",
+      "上限 cap = round(S * cap_ratio)，为战斗成长的绝对上限（不含衰减）",
+      "衰减：decay_start_age 之前保持顶峰；在 decay_start_age 到 decay_end_age 之间线性下降，总降幅 decay_amount = round(S * decay_ratio)；decay_end_age 之后保持不变（不再继续下降）",
+      "名将（关羽、赵云等）使用 famous_modifier：衰减开始年龄后移、衰减量乘以系数"
+    ]
+  },
+  "growth_profile_generic": {
+    "leadership": {
+      "label": "统率",
+      "init_ratio": 0.85,
+      "peak_ratio": 0.98,
+      "peak_age": 32,
+      "cap_ratio": 1.05,
+      "decay_start_age": 50,
+      "decay_end_age": 90,
+      "decay_ratio": 0.10,
+      "reference_game_type": "普通・长（统率下降较慢）"
+    },
+    "force": {
+      "label": "武力",
+      "init_ratio": 0.82,
+      "peak_ratio": 0.97,
+      "peak_age": 27,
+      "cap_ratio": 1.05,
+      "decay_start_age": 40,
+      "decay_end_age": 80,
+      "decay_ratio": 0.15,
+      "reference_game_type": "早熟・短（武力下降较早、较快）"
+    },
+    "intelligence": {
+      "label": "智力",
+      "init_ratio": 0.80,
+      "peak_ratio": 0.97,
+      "peak_age": 35,
+      "cap_ratio": 1.05,
+      "decay_start_age": 50,
+      "decay_end_age": 90,
+      "decay_ratio": 0.10,
+      "reference_game_type": "普通・长"
+    },
+    "politics": {
+      "label": "政治",
+      "init_ratio": 0.80,
+      "peak_ratio": 0.97,
+      "peak_age": 35,
+      "cap_ratio": 1.05,
+      "decay_start_age": 52,
+      "decay_end_age": 92,
+      "decay_ratio": 0.08,
+      "reference_game_type": "普通・长（政治下降最慢的一档）"
+    },
+    "charisma": {
+      "label": "魅力",
+      "init_ratio": 0.78,
+      "peak_ratio": 0.96,
+      "peak_age": 32,
+      "cap_ratio": 1.05,
+      "decay_start_age": 50,
+      "decay_end_age": 90,
+      "decay_ratio": 0.10,
+      "reference_game_type": "普通・长"
+    }
+  },
+  "famous_modifier": {
+    "description": "关羽、赵云等名将：衰减晚于通用、降幅更小",
+    "decay_start_age_shift": 10,
+    "decay_amount_multiplier": 0.5
+  },
+  "worked_example_standard_80": {
+    "description": "假设某武将所有属性标准值 S=80，展示通用模板的最终字段值",
+    "leadership": { "standard": 80, "init": 68, "peak": 78, "peak_age": 32, "cap": 84, "decay_start_age": 50, "decay_end_age": 90, "decay_amount": 8 },
+    "force": { "standard": 80, "init": 66, "peak": 78, "peak_age": 27, "cap": 84, "decay_start_age": 40, "decay_end_age": 80, "decay_amount": 12 },
+    "intelligence": { "standard": 80, "init": 64, "peak": 78, "peak_age": 35, "cap": 84, "decay_start_age": 50, "decay_end_age": 90, "decay_amount": 8 },
+    "politics": { "standard": 80, "init": 64, "peak": 78, "peak_age": 35, "cap": 84, "decay_start_age": 52, "decay_end_age": 92, "decay_amount": 6 },
+    "charisma": { "standard": 80, "init": 62, "peak": 77, "peak_age": 32, "cap": 84, "decay_start_age": 50, "decay_end_age": 90, "decay_amount": 8 }
+  },
+  "general_record_schema_example": {
+    "id": "example_general",
+    "name": "示例武将",
+    "debut_age": 18,
+    "growth_profile": "generic",
+    "attributes": {
+      "leadership": { "standard": 80, "init": 68, "peak": 78, "peak_age": 32, "cap": 84, "decay_start_age": 50, "decay_end_age": 90, "decay_amount": 8 },
+      "force": { "standard": 80, "init": 66, "peak": 78, "peak_age": 27, "cap": 84, "decay_start_age": 40, "decay_end_age": 80, "decay_amount": 12 },
+      "intelligence": { "standard": 80, "init": 64, "peak": 78, "peak_age": 35, "cap": 84, "decay_start_age": 50, "decay_end_age": 90, "decay_amount": 8 },
+      "politics": { "standard": 80, "init": 64, "peak": 78, "peak_age": 35, "cap": 84, "decay_start_age": 52, "decay_end_age": 92, "decay_amount": 6 },
+      "charisma": { "standard": 80, "init": 62, "peak": 77, "peak_age": 32, "cap": 84, "decay_start_age": 50, "decay_end_age": 90, "decay_amount": 8 }
+    }
+  }
+}
