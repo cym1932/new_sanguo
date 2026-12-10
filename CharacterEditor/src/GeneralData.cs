@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
-namespace MapEditor.GeneralEditor;
+namespace CharacterEditor;
 
 /// <summary>
 /// 武将属性的一项（统率/武力/智力/政治/魅力之一）的全部字段。

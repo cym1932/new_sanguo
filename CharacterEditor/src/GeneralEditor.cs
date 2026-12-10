@@ -6,7 +6,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using Godot;
 
-namespace MapEditor.GeneralEditor;
+namespace CharacterEditor;
 
 /// <summary>
 /// 武将编辑器：左侧为可排序的武将表格，右侧为选中武将的详细编辑面板。
