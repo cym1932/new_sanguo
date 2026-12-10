@@ -15,13 +15,18 @@ public enum ToolMode
 }
 
 /// <summary>
-/// RTS 风格的 3D 俯视地图编辑器主控制器：相机、输入、编辑逻辑。
+/// RTS 风格的 3D 俯视地图编辑器主控制器：相机、输入、拾取、编辑逻辑。
 /// 网格/模型构建见 Map3DRoot.Build.cs，界面见 Map3DRoot.Ui.cs。
-/// 世界坐标：格子 (cx, row) 的角点坐标为 (gx - W/2, height, row - H/2)，
+/// 世界坐标：格子 (cx, row) 覆盖 x∈[cx-W/2, cx+1-W/2]，z∈[row-H/2, row+1-H/2]；
 /// 北方在 -Z，南方在 +Z；row = H - 1 - lat。
 /// </summary>
 public partial class Map3DRoot : Node3D
 {
+	/// <summary>左键按下后移动超过该像素数才判定为拖拽。</summary>
+	private const float DragThresholdPx = 10f;
+	/// <summary>左键按住超过该时长后，拖拽才开始平移地图。</summary>
+	private const float DragArmSeconds = 0.05f;
+
 	private MapData _data;
 	private string _dataDir = "";
 
@@ -35,11 +40,15 @@ public partial class Map3DRoot : Node3D
 	private int _terrainValue;
 	private int _heightValue = 3;
 	private int _brushRadius = 3;
-	private bool _painting;
 	private bool _panning;
 	private bool _rotating;
-	private bool _dirty;
-	private float _rebuildAccum;
+
+	// 左键手势：按下 -> (移动>10px 为拖拽 / 否则为点击或长按)
+	private bool _leftDown;
+	private bool _leftDragging;
+	private float _leftHeld;
+	private Vector2 _leftPressPos;
+	private Vector2 _leftPending;
 
 	private bool _hasHover;
 	private Vector3 _hoverPos;
@@ -65,25 +74,20 @@ public partial class Map3DRoot : Node3D
 		float dt = (float)delta;
 		HandleKeyboard(dt);
 
+		if (_leftDown)
+		{
+			_leftHeld += dt;
+			if (_leftDragging && _leftHeld >= DragArmSeconds && _leftPending != Vector2.Zero)
+			{
+				PanBy(_leftPending);
+				_leftPending = Vector2.Zero;
+			}
+		}
+
 		if (_data == null)
 			return;
 
 		UpdateHover();
-
-		if (_painting && IsBrushTool() && _hasHover)
-			ApplyBrush(_hoverPos);
-
-		if (_dirty)
-		{
-			_rebuildAccum += dt;
-			if (!_painting || _rebuildAccum >= 0.25f)
-			{
-				RebuildTerrain();
-				_dirty = false;
-				_rebuildAccum = 0f;
-			}
-		}
-
 		UpdateRing();
 
 		bool showLabels = _labelsCheck != null && _labelsCheck.ButtonPressed && _dist < 150f;
@@ -99,6 +103,13 @@ public partial class Map3DRoot : Node3D
 		}
 		else if (e is InputEventMouseMotion mm)
 		{
+			if (_leftDown)
+			{
+				if (!_leftDragging && (mm.Position - _leftPressPos).Length() > DragThresholdPx)
+					_leftDragging = true;
+				if (_leftDragging)
+					_leftPending += mm.Relative;
+			}
 			if (_panning)
 				PanBy(mm.Relative);
 			if (_rotating)
@@ -251,33 +262,75 @@ public partial class Map3DRoot : Node3D
 				break;
 			case MouseButton.Left:
 				if (mb.Pressed)
-					OnLeftPressed(mb.Position);
-				else
-					OnLeftReleased();
+				{
+					_leftDown = true;
+					_leftDragging = false;
+					_leftHeld = 0f;
+					_leftPressPos = mb.Position;
+					_leftPending = Vector2.Zero;
+				}
+				else if (_leftDown)
+				{
+					bool wasDrag = _leftDragging;
+					_leftDown = false;
+					_leftDragging = false;
+					_leftPending = Vector2.Zero;
+					if (!wasDrag)
+						OnLeftClick(_leftPressPos); // 点击 / 长按：与点击效果相同
+				}
 				break;
 		}
 	}
 
 	// ------------------------------------------------------------
-	// 拾取
+	// 拾取：沿射线与地表求交（与渲染使用同一份高度数据）
 	// ------------------------------------------------------------
 
 	private bool TryPickGround(Vector2 screenPos, out Vector3 hit)
 	{
 		hit = default;
-		if (_cam == null)
+		if (_cam == null || _data == null)
 			return false;
 
-		Vector3 from = _cam.ProjectRayOrigin(screenPos);
-		Vector3 dir = _cam.ProjectRayNormal(screenPos);
-		Vector3 to = from + dir * 3000f;
-		PhysicsRayQueryParameters3D query = PhysicsRayQueryParameters3D.Create(from, to);
-		var result = GetWorld3D().DirectSpaceState.IntersectRay(query);
-		if (result.Count == 0 || !result.ContainsKey("position"))
-			return false;
+		Vector3 o = _cam.ProjectRayOrigin(screenPos);
+		Vector3 d = _cam.ProjectRayNormal(screenPos);
+		const float step = 0.25f;
+		const float maxT = 4000f;
 
-		hit = (Vector3)result["position"];
-		return true;
+		float prevT = 0f;
+		for (float t = 0f; t <= maxT; t += step)
+		{
+			Vector3 p = o + d * t;
+			float s = SurfaceAt(p.X, p.Z);
+			if (float.IsNaN(s))
+			{
+				prevT = t;
+				continue;
+			}
+
+			if (p.Y < s)
+			{
+				// 首次穿过地表：在 [prevT, t] 内二分细化
+				float a = prevT;
+				float b = t;
+				for (int k = 0; k < 14; k++)
+				{
+					float m = 0.5f * (a + b);
+					Vector3 q = o + d * m;
+					float sq = SurfaceAt(q.X, q.Z);
+					if (float.IsNaN(sq) || q.Y >= sq)
+						a = m;
+					else
+						b = m;
+				}
+
+				hit = o + d * b;
+				hit.Y = SurfaceAt(hit.X, hit.Z);
+				return !float.IsNaN(hit.Y);
+			}
+			prevT = t;
+		}
+		return false;
 	}
 
 	/// <summary>世界坐标 -> 格子 (cx, row)，已裁剪到地图范围。</summary>
@@ -302,7 +355,8 @@ public partial class Map3DRoot : Node3D
 	// 交互
 	// ------------------------------------------------------------
 
-	private void OnLeftPressed(Vector2 screenPos)
+	/// <summary>左键点击 / 长按（未拖拽）：对按下位置的格子执行当前工具。</summary>
+	private void OnLeftClick(Vector2 screenPos)
 	{
 		if (_data == null || !TryPickGround(screenPos, out Vector3 hit))
 			return;
@@ -317,8 +371,8 @@ public partial class Map3DRoot : Node3D
 				break;
 			case ToolMode.TerrainBrush:
 			case ToolMode.HeightBrush:
-				_painting = true;
-				ApplyBrush(hit);
+				if (ApplyBrush(hit))
+					RebuildTerrain();
 				break;
 			case ToolMode.NewCity:
 				CreateCityAt(cx, lat);
@@ -326,21 +380,11 @@ public partial class Map3DRoot : Node3D
 		}
 	}
 
-	private void OnLeftReleased()
-	{
-		_painting = false;
-		if (_dirty)
-		{
-			RebuildTerrain();
-			_dirty = false;
-			_rebuildAccum = 0f;
-		}
-	}
-
-	private void ApplyBrush(Vector3 hit)
+	/// <summary>以 hit 为圆心、_brushRadius 为半径（格）修改地形或高度。返回是否有改动。</summary>
+	private bool ApplyBrush(Vector3 hit)
 	{
 		if (_data == null)
-			return;
+			return false;
 
 		int w = _data.Width;
 		int h = _data.Height;
@@ -384,9 +428,7 @@ public partial class Map3DRoot : Node3D
 				}
 			}
 		}
-
-		if (changed)
-			_dirty = true;
+		return changed;
 	}
 
 	private void SelectCell(int cx, int lat)
@@ -506,8 +548,8 @@ public partial class Map3DRoot : Node3D
 		_selCity = null;
 		_selCx = -1;
 		_selLat = -1;
-		_painting = false;
-		_dirty = false;
+		_leftDown = false;
+		_leftDragging = false;
 
 		RebuildTerrain();
 		RebuildCities();
