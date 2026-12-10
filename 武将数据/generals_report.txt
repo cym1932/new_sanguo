@@ -3,6 +3,6 @@ written generals: 670
 skipped (no age row): 0
 duplicate names in xlsx: 0
 famous list missing from data: []
-female list missing from data: ['甄姬', '蔡文姬', '董白', '步练师']
+female list missing from data: ['甄姬', '步练师', '董白', '蔡文姬']
 counts: {"early_统率": 365, "main_武力": 218, "early_武力": 365, "early_智力": 365, "early_政治": 365, "generic": 615, "short_lived": 365, "main_政治": 137, "famous": 55, "main_智力": 85, "main_魅力": 78, "main_统率": 97, "early_魅力": 9, "female": 9}
 skipped names: []

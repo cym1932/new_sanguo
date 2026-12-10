@@ -97,7 +97,9 @@ def compute_attribute(S, base, debut_age, mods):
     cap_ratio = base["cap_ratio"]
     ds = base["decay_start_age"]
     de = base["decay_end_age"]
-    dr = base["decay_ratio"] * 2  # decay doubled (v2)
+    # decay_ratio in growth_templates.json is already the final value (user-tuned);
+    # do not double it again here.
+    dr = base["decay_ratio"]
     dmult = 1.0
 
     if mods.get("main"):
