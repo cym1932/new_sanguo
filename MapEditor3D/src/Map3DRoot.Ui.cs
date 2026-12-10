@@ -20,7 +20,6 @@ public partial class Map3DRoot
 	private SpinBox _cityHSpin;
 	private CheckBox _cityCapitalCheck;
 	private Button _cityApplyBtn;
-	private Button _cityMoveBtn;
 	private Button _cityDeleteBtn;
 
 	private static readonly int[] HeightValues = { 0, 1, 2, 3, 4, 5, 6, 10 };
@@ -80,7 +79,6 @@ public partial class Map3DRoot
 		_propsCheck = new CheckBox { Text = "显示地形装饰", ButtonPressed = true };
 		_propsCheck.Toggled += on =>
 		{
-			_peakMmi.Visible = on;
 			_rockMmi.Visible = on;
 		};
 		box.AddChild(_propsCheck);
@@ -100,7 +98,7 @@ public partial class Map3DRoot
 		box.AddChild(new HSeparator());
 
 		// ---- 格子信息 ----
-		box.AddChild(Title("格子信息"));
+		box.AddChild(Title("格子信息（未选中时跟随鼠标）"));
 		_infoLabel = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Text = "未选中格子。" };
 		box.AddChild(_infoLabel);
 
@@ -122,9 +120,6 @@ public partial class Map3DRoot
 		_cityApplyBtn = new Button { Text = "应用修改", Disabled = true };
 		_cityApplyBtn.Pressed += OnCityApply;
 		box.AddChild(_cityApplyBtn);
-		_cityMoveBtn = new Button { Text = "移到选中格", Disabled = true };
-		_cityMoveBtn.Pressed += OnCityMove;
-		box.AddChild(_cityMoveBtn);
 		_cityDeleteBtn = new Button { Text = "删除城池", Disabled = true };
 		_cityDeleteBtn.Pressed += OnCityDelete;
 		box.AddChild(_cityDeleteBtn);
@@ -133,7 +128,7 @@ public partial class Map3DRoot
 		box.AddChild(new Label
 		{
 			AutowrapMode = TextServer.AutowrapMode.WordSmart,
-			Text = "操作：画笔工具下左键按住拖动=连续涂抹；其他工具下左键点击/长按=选格或新建，左键拖动（移动超10像素）=平移；右键拖动=平移；中键拖动=旋转视角；" +
+			Text = "操作：画笔工具下左键按住拖动=连续涂抹；查看工具下左键点击选格（再点同一格取消），拖动取消选中；选中城池后方向键移动城池1格（WASD 平移）；右键拖动=平移；中键拖动=旋转视角；" +
 				   "WASD/方向键=平移；Q/E=旋转；滚轮=缩放。",
 		});
 	}
@@ -160,7 +155,6 @@ public partial class Map3DRoot
 		bool has = _selCity != null;
 		_cityApplyBtn.Disabled = !has;
 		_cityDeleteBtn.Disabled = !has;
-		_cityMoveBtn.Disabled = !has || _selCx < 0;
 		_cityNameEdit.Editable = has;
 		if (!has)
 		{
@@ -190,19 +184,6 @@ public partial class Map3DRoot
 		RebuildCities();
 		RefreshSelection();
 		SetStatus($"已应用城池「{_selCity.Name}」的修改。");
-	}
-
-	private void OnCityMove()
-	{
-		if (_selCity == null || _selCx < 0)
-			return;
-
-		_selCity.LonIdx = (ushort)_selCx;
-		_selCity.LatIdx = (ushort)_selLat;
-		_data.AssignNearestCommandery(_selCity);
-		RebuildCities();
-		RefreshSelection();
-		SetStatus($"已将「{_selCity.Name}」移到 ({_selCx}, {_selLat})。");
 	}
 
 	private void OnCityDelete()

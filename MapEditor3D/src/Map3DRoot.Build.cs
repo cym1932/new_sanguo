@@ -13,8 +13,10 @@ public partial class Map3DRoot
 	/// <summary>高度等级 0~6 对应的顶面高度（世界单位，1 单位 = 1 格）。</summary>
 	private static readonly float[] LevelHeights = { 0.1f, 1.2f, 2.6f, 4.4f, 7.0f, 10.5f, 15.0f };
 	private const float PlateauHeight = 9.0f;
-	private const float WaterHeight = -0.6f;
-	private const float OceanHeight = -1.5f;
+	/// <summary>水域相对同等级陆地下沉的高度。</summary>
+	private const float WaterDip = 0.4f;
+	/// <summary>海洋相对同等级陆地下沉的高度。</summary>
+	private const float OceanDip = 0.8f;
 
 	private sealed class CityView
 	{
@@ -26,9 +28,7 @@ public partial class Map3DRoot
 	private MeshInstance3D _terrainMi;
 	private MeshInstance3D _waterMi;
 	private PlaneMesh _waterMesh;
-	private MultiMeshInstance3D _peakMmi;
 	private MultiMeshInstance3D _rockMmi;
-	private CylinderMesh _peakMesh;
 	private SphereMesh _rockMesh;
 	private Node3D _citiesRoot;
 	private MeshInstance3D _ring;
@@ -47,7 +47,6 @@ public partial class Map3DRoot
 
 	private StandardMaterial3D _terrainMat;
 	private StandardMaterial3D _waterMat;
-	private StandardMaterial3D _peakMat;
 	private StandardMaterial3D _rockMat;
 	private StandardMaterial3D _wallMat;
 	private StandardMaterial3D _roofMat;
@@ -72,7 +71,6 @@ public partial class Map3DRoot
 			Metallic = 0.2f,
 			CullMode = BaseMaterial3D.CullModeEnum.Disabled,
 		};
-		_peakMat = new StandardMaterial3D { AlbedoColor = new Color(0.52f, 0.47f, 0.42f), Roughness = 0.95f };
 		_rockMat = new StandardMaterial3D { AlbedoColor = new Color(0.32f, 0.32f, 0.36f), Roughness = 0.9f };
 		_wallMat = new StandardMaterial3D { AlbedoColor = new Color(0.86f, 0.82f, 0.72f), Roughness = 0.8f };
 		_roofMat = new StandardMaterial3D { AlbedoColor = new Color(0.55f, 0.18f, 0.14f), Roughness = 0.7f };
@@ -109,15 +107,11 @@ public partial class Map3DRoot
 		};
 		AddChild(_waterMi);
 
-		// 山峰（山地）与岩石（不可通行、高原边缘）。平原不放装饰。
-		_peakMesh = new CylinderMesh { TopRadius = 0.08f, BottomRadius = 0.7f, Height = 3.0f, RadialSegments = 6 };
-		_peakMesh.Material = _peakMat;
+		// 岩石（不可通行、高原边缘）。平原与山地暂不放装饰。
 		_rockMesh = new SphereMesh { Radius = 0.5f, Height = 0.8f, RadialSegments = 6, Rings = 3 };
 		_rockMesh.Material = _rockMat;
 
-		_peakMmi = new MultiMeshInstance3D { Name = "Peaks" };
 		_rockMmi = new MultiMeshInstance3D { Name = "Rocks" };
-		AddChild(_peakMmi);
 		AddChild(_rockMmi);
 
 		_citiesRoot = new Node3D { Name = "Cities" };
@@ -152,10 +146,12 @@ public partial class Map3DRoot
 
 	private static float CellHeight(byte terrain, byte elevation)
 	{
-		if (terrain == 2) return WaterHeight;
-		if (terrain == 3) return OceanHeight;
+		int lv = Math.Clamp((int)elevation, 0, 6);
+		// 水域、海洋按自身高度等级取高，并略低于同等级陆地
+		if (terrain == 2) return LevelHeights[lv] - WaterDip;
+		if (terrain == 3) return LevelHeights[lv] - OceanDip;
 		if (terrain == 4 || elevation == 10) return PlateauHeight;
-		return LevelHeights[Math.Clamp((int)elevation, 0, 6)];
+		return LevelHeights[lv];
 	}
 
 	private static Color CellColor(byte terrain, byte elevation, int cx, int row)
@@ -350,7 +346,6 @@ public partial class Map3DRoot
 
 		int w = _data.Width;
 		int h = _data.Height;
-		var peaks = new List<Transform3D>();
 		var rocks = new List<Transform3D>();
 
 		for (int row = 0; row < h; row++)
@@ -370,13 +365,6 @@ public partial class Map3DRoot
 
 				switch (t)
 				{
-					case 1:
-						if (r1 < 0.30f)
-						{
-							float s = 0.3f + 0.06f * Math.Min((int)e, 6) + 0.2f * r3;
-							peaks.Add(MakeXf(new Vector3(x, y + 1.5f * s, z), r2, new Vector3(s, s, s)));
-						}
-						break;
 					case 4:
 						if (r1 < 0.05f)
 						{
@@ -395,7 +383,6 @@ public partial class Map3DRoot
 			}
 		}
 
-		_peakMmi.Multimesh = BuildMultiMesh(_peakMesh, peaks);
 		_rockMmi.Multimesh = BuildMultiMesh(_rockMesh, rocks);
 	}
 

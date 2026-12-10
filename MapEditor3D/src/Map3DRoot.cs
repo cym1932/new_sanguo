@@ -63,9 +63,14 @@ public partial class Map3DRoot : Node3D
 	private int _hoverCx;
 	private int _hoverRow;
 
+	/// <summary>当前选中的格子（_selCx &lt; 0 表示未选中）。选中后左侧信息固定在该格。</summary>
 	private CityInfo _selCity;
 	private int _selCx = -1;
 	private int _selLat = -1;
+
+	// 左侧信息面板当前显示的格子（-2 未初始化，-3 无目标）
+	private int _infoCx = -2;
+	private int _infoLat = -2;
 
 	public override void _Ready()
 	{
@@ -109,6 +114,7 @@ public partial class Map3DRoot : Node3D
 		}
 
 		UpdateRing();
+		UpdateInfoIfChanged();
 
 		bool showLabels = _labelsCheck != null && _labelsCheck.ButtonPressed && _dist < 150f;
 		foreach (CityView v in _cityViews)
@@ -126,7 +132,10 @@ public partial class Map3DRoot : Node3D
 			if (_leftDown)
 			{
 				if (!_leftDragging && (mm.Position - _leftPressPos).Length() > DragThresholdPx)
+				{
 					_leftDragging = true;
+					ClearSelection(); // 开始拖拽：取消选中
+				}
 				if (_leftDragging)
 					_leftPending += mm.Relative;
 			}
@@ -137,6 +146,25 @@ public partial class Map3DRoot : Node3D
 				_yawDeg -= mm.Relative.X * 0.3f;
 				_pitchDeg = Mathf.Clamp(_pitchDeg + mm.Relative.Y * 0.2f, 22f, 85f);
 				UpdateCamera();
+			}
+		}
+		else if (e is InputEventKey ke && ke.Pressed && !ke.Echo)
+		{
+			// 选中城池且在查看工具下：方向键每按一次移动 1 格（此时方向键不再平移相机）
+			if (_data != null && _selCity != null && _tool == ToolMode.Inspect)
+			{
+				int dx = 0;
+				int dy = 0;
+				if (ke.Keycode == Key.Left) dx = -1;
+				else if (ke.Keycode == Key.Right) dx = 1;
+				else if (ke.Keycode == Key.Up) dy = 1;   // 北 = 纬度增大
+				else if (ke.Keycode == Key.Down) dy = -1;
+
+				if (dx != 0 || dy != 0)
+				{
+					MoveSelectedCity(dx, dy);
+					GetViewport().SetInputAsHandled();
+				}
 			}
 		}
 	}
@@ -236,11 +264,14 @@ public partial class Map3DRoot : Node3D
 
 	private void HandleKeyboard(float dt)
 	{
+		// 选中城池时方向键用于移动城池，因此只用 WASD 平移
+		bool arrowsForCity = _selCity != null && _tool == ToolMode.Inspect;
+
 		var dir = Vector2.Zero;
-		if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up)) dir.Y -= 1f;
-		if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) dir.Y += 1f;
-		if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) dir.X += 1f;
-		if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) dir.X -= 1f;
+		if (Input.IsKeyPressed(Key.W) || (!arrowsForCity && Input.IsKeyPressed(Key.Up))) dir.Y -= 1f;
+		if (Input.IsKeyPressed(Key.S) || (!arrowsForCity && Input.IsKeyPressed(Key.Down))) dir.Y += 1f;
+		if (Input.IsKeyPressed(Key.D) || (!arrowsForCity && Input.IsKeyPressed(Key.Right))) dir.X += 1f;
+		if (Input.IsKeyPressed(Key.A) || (!arrowsForCity && Input.IsKeyPressed(Key.Left))) dir.X -= 1f;
 
 		if (dir != Vector2.Zero)
 		{
@@ -283,6 +314,9 @@ public partial class Map3DRoot : Node3D
 			case MouseButton.Left:
 				if (mb.Pressed)
 				{
+					// 点击地图时让 UI 输入框失去焦点，方向键才能用于移动城池
+					GetViewport().GuiReleaseFocus();
+
 					if (IsBrushTool())
 					{
 						// 画笔：按下即涂抹，不进入点击/拖拽判定
@@ -397,8 +431,8 @@ public partial class Map3DRoot : Node3D
 	private bool IsBrushTool() => _tool == ToolMode.TerrainBrush || _tool == ToolMode.HeightBrush;
 
 	/// <summary>
-	/// 正方形画笔覆盖的格子范围（闭区间）。(cx, row) 为光标所在格，
-	/// 边长为奇数时光标格居中，偶数时偏向左下。未裁剪（用于显示）。
+	/// 正方形画笔覆盖范围的左下角（未裁剪，用于显示）。
+	/// (cx, row) 为光标所在格；边长为奇数时光标格居中，偶数时偏向左下。
 	/// </summary>
 	private void BrushRectRaw(int cx, int row, out int x0, out int r0)
 	{
@@ -423,7 +457,11 @@ public partial class Map3DRoot : Node3D
 		switch (_tool)
 		{
 			case ToolMode.Inspect:
-				SelectCell(cx, lat);
+				// 再次点击同一格：取消选中；否则选中该格（并选中其上的城池）
+				if (cx == _selCx && lat == _selLat)
+					ClearSelection();
+				else
+					SelectCell(cx, lat);
 				break;
 			case ToolMode.NewCity:
 				CreateCityAt(cx, lat);
@@ -490,6 +528,37 @@ public partial class Map3DRoot : Node3D
 		RefreshSelection();
 	}
 
+	private void ClearSelection()
+	{
+		if (_selCx < 0 && _selCity == null)
+			return;
+		_selCx = -1;
+		_selLat = -1;
+		_selCity = null;
+		RefreshSelection();
+	}
+
+	/// <summary>方向键移动选中的城池 1 格；选中的格子跟随城池。</summary>
+	private void MoveSelectedCity(int dx, int dy)
+	{
+		if (_data == null || _selCity == null)
+			return;
+
+		int nx = Math.Clamp(_selCity.LonIdx + dx, 0, _data.Width - 1);
+		int ny = Math.Clamp(_selCity.LatIdx + dy, 0, _data.Height - 1);
+		if (nx == _selCity.LonIdx && ny == _selCity.LatIdx)
+			return;
+
+		_selCity.LonIdx = (ushort)nx;
+		_selCity.LatIdx = (ushort)ny;
+		_selCx = nx;
+		_selLat = ny;
+		_data.AssignNearestCommandery(_selCity);
+		RebuildCities();
+		RefreshSelection();
+		SetStatus($"「{_selCity.Name}」移动到 ({nx}, {ny})。");
+	}
+
 	private void CreateCityAt(int cx, int lat)
 	{
 		var city = new CityInfo
@@ -515,7 +584,8 @@ public partial class Map3DRoot : Node3D
 	{
 		UpdateSelectionVisual();
 		RefreshCityPanel();
-		RefreshInfo();
+		_infoCx = -2; // 强制刷新信息面板
+		UpdateInfoIfChanged();
 	}
 
 	private void UpdateSelectionVisual()
@@ -552,7 +622,7 @@ public partial class Map3DRoot : Node3D
 
 		if (IsBrushTool())
 		{
-			// 正方形画笔光标：边长 _brushSize，中心为未裁剪的正方形中心
+			// 正方形画笔光标：边长 _brushSize
 			_ring.Visible = false;
 			_brushBox.Visible = true;
 			int w = _data.Width;
@@ -569,6 +639,83 @@ public partial class Map3DRoot : Node3D
 		_ring.Visible = true;
 		Vector3 c = FootprintWorldCenter(_hoverCx, _data.Height - 1 - _hoverRow, 1, 1);
 		_ring.Position = c + new Vector3(0f, 0.1f, 0f);
+	}
+
+	// ------------------------------------------------------------
+	// 左侧信息面板：未选中时跟随鼠标，选中后固定
+	// ------------------------------------------------------------
+
+	private void UpdateInfoIfChanged()
+	{
+		if (_infoLabel == null || _data == null)
+			return;
+
+		int cx;
+		int lat;
+		if (_selCx >= 0)
+		{
+			cx = _selCx;
+			lat = _selLat;
+		}
+		else if (_hasHover)
+		{
+			cx = _hoverCx;
+			lat = _data.Height - 1 - _hoverRow;
+		}
+		else
+		{
+			cx = -3;
+			lat = -3;
+		}
+
+		if (cx == _infoCx && lat == _infoLat)
+			return;
+
+		_infoCx = cx;
+		_infoLat = lat;
+		RefreshInfo(cx, lat);
+	}
+
+	private void RefreshInfo(int cx, int lat)
+	{
+		if (cx < 0)
+		{
+			_infoLabel.Text = "鼠标不在地图上。";
+			return;
+		}
+
+		int w = _data.Width;
+		int idx = lat * w + cx;
+		byte t = _data.Terrain[idx];
+		byte e = _data.Elevation[idx];
+		var sb = new StringBuilder();
+		sb.AppendLine(_selCx >= 0 ? $"【已选中】格子 ({cx}, {lat})" : $"格子 ({cx}, {lat})");
+		sb.AppendLine($"经纬 {_data.LonOf(cx):F3}°E, {_data.LatOf(lat):F3}°N");
+		sb.AppendLine($"地形：{_data.TerrainName(t)}");
+		sb.AppendLine(e == 10 ? "高度：高原(10)" : $"高度等级：{e}");
+		string name = _data.Names[idx];
+		if (!string.IsNullOrEmpty(name))
+			sb.AppendLine($"地名：{name}");
+		CommanderyInfo cmd = _data.GetCommandery(_data.CommanderyGrid[idx]);
+		if (cmd != null)
+			sb.AppendLine($"所属郡：{cmd.Province} {cmd.Name}");
+
+		CityInfo city = _selCity;
+		if (city == null)
+		{
+			foreach (CityInfo c in _data.Cities)
+			{
+				if (c.Contains(cx, lat))
+				{
+					city = c;
+					break;
+				}
+			}
+		}
+		if (city != null)
+			sb.AppendLine($"城池：{city.Name}（等级 {city.Level}，{city.SizeW}×{city.SizeH}）");
+
+		_infoLabel.Text = sb.ToString();
 	}
 
 	// ------------------------------------------------------------
@@ -623,36 +770,5 @@ public partial class Map3DRoot : Node3D
 		if (_statusLabel != null)
 			_statusLabel.Text = msg;
 		GD.Print(msg);
-	}
-
-	private void RefreshInfo()
-	{
-		if (_infoLabel == null)
-			return;
-
-		if (_data == null || _selCx < 0)
-		{
-			_infoLabel.Text = "未选中格子。";
-			return;
-		}
-
-		int w = _data.Width;
-		int idx = _selLat * w + _selCx;
-		byte t = _data.Terrain[idx];
-		byte e = _data.Elevation[idx];
-		var sb = new StringBuilder();
-		sb.AppendLine($"格子 ({_selCx}, {_selLat})");
-		sb.AppendLine($"经纬 {_data.LonOf(_selCx):F3}°E, {_data.LatOf(_selLat):F3}°N");
-		sb.AppendLine($"地形：{_data.TerrainName(t)}");
-		sb.AppendLine(e == 10 ? "高度：高原(10)" : $"高度等级：{e}");
-		string name = _data.Names[idx];
-		if (!string.IsNullOrEmpty(name))
-			sb.AppendLine($"地名：{name}");
-		CommanderyInfo cmd = _data.GetCommandery(_data.CommanderyGrid[idx]);
-		if (cmd != null)
-			sb.AppendLine($"所属郡：{cmd.Province} {cmd.Name}");
-		if (_selCity != null)
-			sb.AppendLine($"城池：{_selCity.Name}（等级 {_selCity.Level}，{_selCity.SizeW}×{_selCity.SizeH}）");
-		_infoLabel.Text = sb.ToString();
 	}
 }
