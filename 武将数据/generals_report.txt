@@ -1,8 +1,8 @@
 total general.json entries: 670
 written generals: 670
-skipped (no age row): 4
+skipped (no age row): 0
 duplicate names in xlsx: 0
 famous list missing from data: []
-female list missing from data: ['蔡文姬', '甄姬', '步练师', '董白']
-counts: {"early_统率": 364, "main_武力": 218, "early_武力": 364, "early_智力": 364, "early_政治": 364, "generic": 615, "short_lived": 364, "main_政治": 137, "famous": 55, "main_智力": 85, "main_魅力": 78, "main_统率": 97, "early_魅力": 9, "female": 9}
-skipped names: ["麴义", "黄权", "孙观", "张郃"]
+female list missing from data: ['甄姬', '蔡文姬', '董白', '步练师']
+counts: {"early_统率": 365, "main_武力": 218, "early_武力": 365, "early_智力": 365, "early_政治": 365, "generic": 615, "short_lived": 365, "main_政治": 137, "famous": 55, "main_智力": 85, "main_魅力": 78, "main_统率": 97, "early_魅力": 9, "female": 9}
+skipped names: []

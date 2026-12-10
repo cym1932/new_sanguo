@@ -146,7 +146,29 @@ def compute_attribute(S, base, debut_age, mods):
     }
 
 
+INTRO_DIR = os.path.join(HERE, "intro_results")
+
+
+def load_intro():
+    """Merge 字/介绍 results from the sub-agent batch files, keyed by general id."""
+    table = {}
+    if not os.path.isdir(INTRO_DIR):
+        return table
+    for fn in sorted(os.listdir(INTRO_DIR)):
+        if not fn.endswith(".json"):
+            continue
+        for item in json.load(open(os.path.join(INTRO_DIR, fn), encoding="utf-8")):
+            table[int(item["id"])] = {"字": (item.get("字") or "").strip(),
+                                      "介绍": (item.get("介绍") or "").strip()}
+    return table
+
+
+INTRO = {}
+
+
 def main():
+    global INTRO
+    INTRO = load_intro()
     tpl = json.load(open(TEMPLATES, encoding="utf-8"))
     generic = tpl["generic"]
     main_cfg = tpl["main_attribute_modifier"]
@@ -232,10 +254,12 @@ def main():
         if short_lived:
             report["short_lived"] += 1
 
+        intro_info = INTRO.get(g["id"], {})
         out.append({
             "id": g["id"],
             "name": name,
-            "年龄数据来源": age_source,
+            "字": intro_info.get("字", ""),
+            "介绍": intro_info.get("介绍", ""),
             "出生年": birth,
             "寿命": lifespan,
             "登场年": debut,
