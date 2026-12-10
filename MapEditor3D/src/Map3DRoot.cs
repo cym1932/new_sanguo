@@ -43,7 +43,6 @@ public partial class Map3DRoot : Node3D
 	private int _heightValue = 3;
 	/// <summary>正方形画笔的边长（格）。</summary>
 	private int _brushSize = 3;
-	private bool _panning;
 	private bool _rotating;
 
 	// 画笔：按下即开始涂抹，拖动时连续涂抹，不参与点击/拖拽判定
@@ -139,8 +138,6 @@ public partial class Map3DRoot : Node3D
 				if (_leftDragging)
 					_leftPending += mm.Relative;
 			}
-			if (_panning)
-				PanBy(mm.Relative);
 			if (_rotating)
 			{
 				_yawDeg -= mm.Relative.X * 0.3f;
@@ -306,9 +303,7 @@ public partial class Map3DRoot : Node3D
 				}
 				break;
 			case MouseButton.Right:
-				_panning = mb.Pressed;
-				break;
-			case MouseButton.Middle:
+				// 右键拖动：旋转视角（中键不做任何操作）
 				_rotating = mb.Pressed;
 				break;
 			case MouseButton.Left:

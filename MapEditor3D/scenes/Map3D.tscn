@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://clrxefuhs3nns"]
 
-[ext_resource type="Script" path="res://src/Map3DRoot.cs" id="1_map3d"]
+[ext_resource type="Script" uid="uid://f0iys43bwm5f" path="res://src/Map3DRoot.cs" id="1_map3d"]
 
-[node name="Map3D" type="Node3D"]
+[node name="Map3D" type="Node3D" unique_id=1203980673]
 script = ExtResource("1_map3d")

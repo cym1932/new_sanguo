@@ -11,12 +11,12 @@ namespace MapEditor3D;
 public partial class Map3DRoot
 {
 	/// <summary>高度等级 0~6 对应的顶面高度（世界单位，1 单位 = 1 格）。</summary>
-	private static readonly float[] LevelHeights = { 0.1f, 1.2f, 2.6f, 4.4f, 7.0f, 10.5f, 15.0f };
-	private const float PlateauHeight = 9.0f;
+	private static readonly float[] LevelHeights = { 0.1f, 1.0f, 2.0f, 3.5f, 5.0f, 6.5f, 8.5f };
+	private const float PlateauHeight = 11.0f;
 	/// <summary>水域相对同等级陆地下沉的高度。</summary>
 	private const float WaterDip = 0.4f;
 	/// <summary>海洋相对同等级陆地下沉的高度。</summary>
-	private const float OceanDip = 0.8f;
+	private const float OceanDip = 0.6f;
 
 	private sealed class CityView
 	{

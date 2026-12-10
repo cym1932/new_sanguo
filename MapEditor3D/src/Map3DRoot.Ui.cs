@@ -128,7 +128,7 @@ public partial class Map3DRoot
 		box.AddChild(new Label
 		{
 			AutowrapMode = TextServer.AutowrapMode.WordSmart,
-			Text = "操作：画笔工具下左键按住拖动=连续涂抹；查看工具下左键点击选格（再点同一格取消），拖动取消选中；选中城池后方向键移动城池1格（WASD 平移）；右键拖动=平移；中键拖动=旋转视角；" +
+			Text = "操作：画笔工具下左键按住拖动=连续涂抹；查看工具下左键点击选格（再点同一格取消），拖动取消选中；选中城池后方向键移动城池1格（WASD 平移）；右键拖动=旋转视角；中键无操作；" +
 				   "WASD/方向键=平移；Q/E=旋转；滚轮=缩放。",
 		});
 	}
