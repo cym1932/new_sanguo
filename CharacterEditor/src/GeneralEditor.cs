@@ -275,7 +275,7 @@ public partial class GeneralEditor : Control
 	private void LoadDetail(GeneralRecord g)
 	{
 		_selected = g;
-		_profileLabel.Text = $"成长类型：{g.GrowthProfile?.Type ?? "-"}　主属性：{g.GrowthProfile?.MainAttribute ?? "无"}　早衰：{string.Join("、", g.GrowthProfile?.EarlyDecay ?? new List<string>())}";
+		_profileLabel.Text = $"成长：{GrowthTypeName(g.GrowthProfile?.Type)}　主属性：{g.GrowthProfile?.MainAttribute ?? "无"}　偏早衰退：{string.Join("、", g.GrowthProfile?.EarlyDecay ?? new List<string>())}";
 		_surnameEdit.Text = g.Surname ?? "";
 		_givenEdit.Text = g.GivenName ?? "";
 		_fullNameLabel.Text = g.Name ?? "";
@@ -327,7 +327,7 @@ public partial class GeneralEditor : Control
 			|| !TryParseOptionalInt(_debutEdit.Text, out var debut)
 			|| !int.TryParse(_debutAgeEdit.Text.Trim(), out var debutAge))
 		{
-			SetStatus("出生年/寿命/登场年必须是整数（留空表示未知），登场年龄必须是整数", true);
+			SetStatus("出生年、寿命、登场年只能填数字（留空表示未知），登场年龄也只能填数字", true);
 			return;
 		}
 
@@ -355,7 +355,7 @@ public partial class GeneralEditor : Control
 
 		_warnLabel.Text = BuildWarnings(_selected);
 		_dirty = true;
-		SetStatus("● 有未保存的修改（已应用到内存，点击“保存”写入文件）", false);
+		SetStatus("● 有未保存的修改（已生效，点击“保存”写入文件）", false);
 		Rebuild();
 	}
 
@@ -377,6 +377,14 @@ public partial class GeneralEditor : Control
 		return false;
 	}
 
+	/// <summary>把数据里的英文成长类型翻成游戏内说法。</summary>
+	private static string GrowthTypeName(string type) => type switch
+	{
+		"famous" => "名将",
+		"generic" => "普通",
+		_ => "未标注",
+	};
+
 	/// <summary>简单的数值合理性检查，只提示，不阻止保存。</summary>
 	private static string BuildWarnings(GeneralRecord g)
 	{
@@ -384,10 +392,11 @@ public partial class GeneralEditor : Control
 		foreach (var name in AttrNames)
 		{
 			if (!g.Attributes.TryGetValue(name, out var a)) continue;
-			if (!(a.Init <= a.Peak && a.Peak <= a.Cap)) lines.Add($"{name}：应满足 初始值≤顶峰值≤上限");
+			if (a.Init > a.Peak) lines.Add($"{name}：初始值不能大于顶峰值");
+			if (a.Peak > a.Cap) lines.Add($"{name}：顶峰值不能大于上限");
 			if (a.Standard > 1 && a.Peak >= a.Standard) lines.Add($"{name}：顶峰值应低于标准值");
-			if (a.DecayEnd <= a.DecayStart) lines.Add($"{name}：衰减结束时间应大于衰减开始时间");
-			if (a.PeakAge > a.DecayStart) lines.Add($"{name}：顶峰到达时间应不晚于衰减开始时间");
+			if (a.DecayEnd <= a.DecayStart) lines.Add($"{name}：衰减结束时间应晚于衰减开始时间");
+			if (a.PeakAge > a.DecayStart) lines.Add($"{name}：顶峰到达时间应早于衰减开始时间");
 		}
 		return lines.Count == 0 ? "数值检查通过" : "注意：\n" + string.Join("\n", lines);
 	}
@@ -476,10 +485,10 @@ public partial class GeneralEditor : Control
 		_introEdit = new TextEdit { CustomMinimumSize = new Vector2(0, 110), WrapMode = TextEdit.LineWrappingMode.Boundary };
 		detail.AddChild(_introEdit);
 
-		detail.AddChild(new Label { Text = "属性（每项的各字段）：" });
+		detail.AddChild(new Label { Text = "五围详情：" });
 		var grid = new GridContainer { Columns = AttrNames.Length + 1 };
 		detail.AddChild(grid);
-		grid.AddChild(new Label { Text = "字段" });
+		grid.AddChild(new Label { Text = "项目" });
 		foreach (var attr in AttrNames) grid.AddChild(new Label { Text = attr });
 
 		_attrSpins = new SpinBox[FieldNames.Length, AttrNames.Length];
