@@ -84,6 +84,13 @@ public partial class Map3DRoot
 		box.AddChild(_propsCheck);
 		_labelsCheck = new CheckBox { Text = "显示城名（近景）", ButtonPressed = true };
 		box.AddChild(_labelsCheck);
+		var borderCheck = new CheckBox { Text = "显示州/郡分界线", ButtonPressed = true };
+		borderCheck.Toggled += on =>
+		{
+			_provBorderMi.Visible = on;
+			_cmdBorderMi.Visible = on;
+		};
+		box.AddChild(borderCheck);
 
 		// ---- 文件 ----
 		var fileRow = new HBoxContainer();

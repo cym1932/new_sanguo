@@ -207,7 +207,7 @@ public partial class Map3DRoot : Node3D
 		{
 			Name = "Sun",
 			ShadowEnabled = true,
-			LightEnergy = 1.6f,
+			LightEnergy = 1.25f,
 			LightColor = new Color(1.0f, 0.96f, 0.88f),
 			DirectionalShadowMaxDistance = 600f,
 			Rotation = new Vector3(Mathf.DegToRad(-38f), Mathf.DegToRad(-145f), 0f),

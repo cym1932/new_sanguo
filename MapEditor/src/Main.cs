@@ -44,7 +44,6 @@ public partial class Main : Control
 	private SpinBox _cityPop184Spin;
 	private CheckBox _cityCapitalCheck;
 	private Button _cityApplyBtn;
-	private Button _cityMoveBtn;
 	private Button _cityDeleteBtn;
 
 	private LineEdit _dataDirEdit;
@@ -98,6 +97,24 @@ public partial class Main : Control
 		{
 			SaveMap();
 			GetViewport().SetInputAsHandled();
+			return;
+		}
+
+		// 选中城池时，方向键每按一次移动城池 1 格（与 3D 编辑器一致）
+		if (@event is InputEventKey arrow && arrow.Pressed && !arrow.Echo && _selectedCity != null)
+		{
+			int dx = 0;
+			int dy = 0;
+			if (arrow.Keycode == Key.Left) dx = -1;
+			else if (arrow.Keycode == Key.Right) dx = 1;
+			else if (arrow.Keycode == Key.Up) dy = 1;    // 北 = 纬度增大
+			else if (arrow.Keycode == Key.Down) dy = -1;
+
+			if (dx != 0 || dy != 0)
+			{
+				MoveSelectedCity(dx, dy);
+				GetViewport().SetInputAsHandled();
+			}
 		}
 	}
 
@@ -406,10 +423,7 @@ public partial class Main : Control
 		var cityApplyRow = new HBoxContainer();
 		_cityApplyBtn = new Button { Text = "应用城池修改", SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		_cityApplyBtn.Pressed += OnApplyCityPressed;
-		_cityMoveBtn = new Button { Text = "移动到选中格", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		_cityMoveBtn.Pressed += OnMoveCityPressed;
 		cityApplyRow.AddChild(_cityApplyBtn);
-		cityApplyRow.AddChild(_cityMoveBtn);
 		vbox.AddChild(cityApplyRow);
 
 		var cityButtonRow = new HBoxContainer();
@@ -662,6 +676,9 @@ public partial class Main : Control
 		if (_data == null)
 			return;
 
+		// 点击地图时让输入框失去焦点，方向键才能用于移动城池
+		GetViewport().GuiReleaseFocus();
+
 		_selX = x;
 		_selY = lat;
 
@@ -796,7 +813,6 @@ public partial class Main : Control
 		_cityPop184Spin.Editable = enabled;
 		_cityCapitalCheck.Disabled = !enabled;
 		_cityApplyBtn.Disabled = !enabled;
-		_cityMoveBtn.Disabled = !enabled;
 		_cityDeleteBtn.Disabled = !enabled;
 
 		if (!enabled)
@@ -840,22 +856,26 @@ public partial class Main : Control
 		SetStatus($"已修改城池“{city.Name}”，点击“保存到文件”写回磁盘。");
 	}
 
-	private void OnMoveCityPressed()
+	/// <summary>方向键移动选中的城池 1 格（立即生效，并重新分配所属郡）。</summary>
+	private void MoveSelectedCity(int dx, int dy)
 	{
-		if (_selectedCity == null)
-		{
-			SetStatus("请先选择一个城池。");
+		if (_data == null || _selectedCity == null)
 			return;
-		}
-		if (_selX < 0 || _selY < 0)
-		{
-			SetStatus("请先点击地图上的目标格子。");
-			return;
-		}
 
-		_cityXSpin.Value = _selX;
-		_cityYSpin.Value = _selY;
-		SetStatus($"城池位置已设为当前选中格 ({_selX}, {_selY})，点击“应用城池修改”生效。");
+		int nx = Math.Clamp(_selectedCity.LonIdx + dx, 0, _data.Width - 1);
+		int ny = Math.Clamp(_selectedCity.LatIdx + dy, 0, _data.Height - 1);
+		if (nx == _selectedCity.LonIdx && ny == _selectedCity.LatIdx)
+			return;
+
+		_selectedCity.LonIdx = (ushort)nx;
+		_selectedCity.LatIdx = (ushort)ny;
+		_data.AssignNearestCommandery(_selectedCity);
+		_selX = nx;
+		_selY = ny;
+		SelectCity(_selectedCity);
+		_view.RefreshCities();
+		RefreshInfoLabels();
+		SetStatus($"城池“{_selectedCity.Name}”移动到 ({nx}, {ny})，点击“保存到文件”写回磁盘。");
 	}
 
 	private void OnAddCityPressed()

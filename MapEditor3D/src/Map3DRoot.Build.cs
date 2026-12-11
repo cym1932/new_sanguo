@@ -107,6 +107,8 @@ public partial class Map3DRoot
 		};
 		AddChild(_waterMi);
 
+		BuildBorderNodes();
+
 		// 岩石（不可通行、高原边缘）。平原与山地暂不放装饰。
 		_rockMesh = new SphereMesh { Radius = 0.5f, Height = 0.8f, RadialSegments = 6, Rings = 3 };
 		_rockMesh.Material = _rockMat;
@@ -335,6 +337,7 @@ public partial class Map3DRoot
 		_waterMesh.Size = new Vector2(w + 30f, h + 30f);
 
 		RebuildProps();
+		RebuildBorders();
 	}
 
 	// ------------------------------------------------------------
