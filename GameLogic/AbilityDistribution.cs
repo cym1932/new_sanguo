@@ -33,8 +33,22 @@ namespace NewSanguo.GameLogic
         /// <summary>先验标准差。25 时 ±25 是 68.3% 区间；若希望 ±25 对应 50%，应取约 37.06。</summary>
         public double PriorSd { get; init; } = 25;
 
-        /// <summary>单次“表现”的观测噪声。越小，一次任务学得越多。</summary>
+        /// <summary>
+        /// 固定观测噪声。仅当 <see cref="ObservationSdRatio"/> ≤ 0 时使用。
+        /// </summary>
         public double ObservationSd { get; init; } = 10;
+
+        /// <summary>
+        /// 观测噪声与当前 σ 的比例：σ_obs = ratio · σ。≤0 表示改用固定 <see cref="ObservationSd"/>。
+        /// 含义是“越确定，每次试炼越能看出细节”，前期学得快。
+        /// </summary>
+        public double ObservationSdRatio { get; init; } = 0.8;
+
+        /// <summary>
+        /// 观测噪声下限：σ_obs = max(ratio·σ, min)。
+        /// 没有下限时 σ 会指数衰减到 0（等于直接看穿真实值）；触到下限后 σ 回落成 1/√n 的缓慢收缩。
+        /// </summary>
+        public double MinObservationSd { get; init; } = 3;
 
         /// <summary>置信度公式的底数：p = 1 - Base^(T + T0)。</summary>
         public double DoubtDecayBase { get; init; } = 0.8;
@@ -84,6 +98,8 @@ namespace NewSanguo.GameLogic
     ///
     /// 1) 后验：θ ~ N(μ, σ²)，一次强度 t 的观察等价于 t 次 y = v + N(0, σ_obs²) 取样：
     ///    τ′ = 1/σ² + t/σ_obs²,  μ′ = (μ/σ² + t·v/σ_obs²)/τ′,  σ′² = 1/τ′
+    ///    观测噪声随当前置信程度走：σ_obs = max(ratio·σ, min)，默认 ratio=0.8、min=3。
+    ///    前期 σ 大 → 学得快；触到下限后 σ 回落为 1/√n，不会塌成“直接看穿”。
     /// 2) 置信度：p(T) = 1 - 0.8^(T + T0)，T = Σt，纯几何、无线性保底。
     ///    T0 默认 3.1063 使开局为 50%；到 MaxConfidence（默认 0.95）后不再增长。
     /// 3) 区间：取后验 N(μ′, σ′²) 的 p(T) 水平可信区间，左右不对称：
@@ -100,6 +116,18 @@ namespace NewSanguo.GameLogic
             return new AbilityBelief(tuning.PriorMean, tuning.PriorSd * tuning.PriorSd, 0);
         }
 
+        /// <summary>
+        /// 本次观察实际使用的观测噪声：σ_obs = max(ratio·σ, min)；
+        /// ratio ≤ 0 时退回固定 <see cref="BeliefTuning.ObservationSd"/>。
+        /// </summary>
+        public static double EffectiveObservationSd(AbilityBelief belief, BeliefTuning tuning = null)
+        {
+            tuning ??= BeliefTuning.Default;
+            if (tuning.ObservationSdRatio <= 0) return tuning.ObservationSd;
+            double scaled = tuning.ObservationSdRatio * belief.Sd;
+            return scaled < tuning.MinObservationSd ? tuning.MinObservationSd : scaled;
+        }
+
         /// <summary>用一次强度为 t 的任务观察真实值 v，返回更新后的信念。</summary>
         public static BeliefUpdateResult Observe(
             AbilityBelief belief,
@@ -110,8 +138,9 @@ namespace NewSanguo.GameLogic
             tuning ??= BeliefTuning.Default;
             double t = intensity < 0 ? 0 : intensity;
 
+            double obsSd = EffectiveObservationSd(belief, tuning);
             double priorPrecision = 1.0 / belief.Variance;
-            double obsPrecision = 1.0 / (tuning.ObservationSd * tuning.ObservationSd);
+            double obsPrecision = 1.0 / (obsSd * obsSd);
             double gain = t * obsPrecision;
 
             double precision = priorPrecision + gain;
