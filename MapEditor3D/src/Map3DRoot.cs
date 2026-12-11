@@ -178,6 +178,10 @@ public partial class Map3DRoot : Node3D
 
 	private void BuildEnvironment()
 	{
+		// 抗锯齿：减轻地形边缘与斜坡的锯齿和模糊感
+		GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
+		GetViewport().ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa;
+
 		var env = new WorldEnvironment
 		{
 			Name = "Environment",
@@ -185,19 +189,28 @@ public partial class Map3DRoot : Node3D
 			{
 				BackgroundMode = Godot.Environment.BGMode.Color,
 				BackgroundColor = new Color(0.55f, 0.68f, 0.78f),
+				// 环境光压低，使受光面与背光面形成明显反差
 				AmbientLightSource = Godot.Environment.AmbientSource.Color,
-				AmbientLightColor = new Color(0.65f, 0.66f, 0.70f),
-				AmbientLightEnergy = 0.8f,
+				AmbientLightColor = new Color(0.62f, 0.68f, 0.78f),
+				AmbientLightEnergy = 0.35f,
+				// 环境光遮蔽：让山坡凹处与悬崖根部更有立体感
+				SsaoEnabled = true,
+				SsaoRadius = 1.5f,
+				SsaoIntensity = 1.5f,
 			},
 		};
 		AddChild(env);
 
+		// 固定方向的太阳光：从西北方向低角度照射（与相机旋转无关）。
+		// 朝向西北的坡面明亮，背向的坡面与投影变暗，高差一目了然。
 		var sun = new DirectionalLight3D
 		{
 			Name = "Sun",
 			ShadowEnabled = true,
-			LightEnergy = 1.1f,
-			Rotation = new Vector3(Mathf.DegToRad(-58f), Mathf.DegToRad(-35f), 0f),
+			LightEnergy = 1.6f,
+			LightColor = new Color(1.0f, 0.96f, 0.88f),
+			DirectionalShadowMaxDistance = 600f,
+			Rotation = new Vector3(Mathf.DegToRad(-38f), Mathf.DegToRad(-145f), 0f),
 		};
 		AddChild(sun);
 	}
@@ -691,9 +704,10 @@ public partial class Map3DRoot : Node3D
 		string name = _data.Names[idx];
 		if (!string.IsNullOrEmpty(name))
 			sb.AppendLine($"地名：{name}");
+		else
+			sb.AppendLine("地名：无");
 		CommanderyInfo cmd = _data.GetCommandery(_data.CommanderyGrid[idx]);
-		if (cmd != null)
-			sb.AppendLine($"所属郡：{cmd.Province} {cmd.Name}");
+		sb.AppendLine($"所属郡：{cmd.Province} {cmd.Name}");
 
 		CityInfo city = _selCity;
 		if (city == null)

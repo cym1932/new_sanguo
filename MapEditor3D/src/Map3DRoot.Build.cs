@@ -11,7 +11,7 @@ namespace MapEditor3D;
 public partial class Map3DRoot
 {
 	/// <summary>高度等级 0~6 对应的顶面高度（世界单位，1 单位 = 1 格）。</summary>
-	private static readonly float[] LevelHeights = { 0.1f, 1.0f, 2.0f, 3.5f, 5.0f, 6.5f, 8.5f };
+	private static readonly float[] LevelHeights = { 0.5f, 1.0f, 2.0f, 3.5f, 5.0f, 6.5f, 8.5f };
 	private const float PlateauHeight = 11.0f;
 	/// <summary>水域相对同等级陆地下沉的高度。</summary>
 	private const float WaterDip = 0.4f;
@@ -159,11 +159,12 @@ public partial class Map3DRoot
 		float jit = (Hash01(cx, row, 7) - 0.5f) * 0.06f;
 		int lv = Math.Clamp((int)elevation, 0, 6);
 		float k = lv / 6f;
+		k = 0;
 		Color c;
 		switch (terrain)
 		{
 			case 0: c = new Color(0.34f + 0.10f * k, 0.55f - 0.02f * k, 0.24f + 0.03f * k); break;
-			case 1: c = new Color(0.46f + 0.03f * k, 0.40f, 0.33f); break;
+			case 1: c = new Color(0.56f + 0.03f * k, 0.50f, 0.23f); break;
 			case 2: c = new Color(0.18f, 0.42f, 0.72f); break;
 			case 3: c = new Color(0.07f, 0.24f, 0.52f); break;
 			case 4: c = new Color(0.80f, 0.70f, 0.48f); break;
