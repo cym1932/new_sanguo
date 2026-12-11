@@ -46,7 +46,11 @@ namespace NewSanguo.GameLogic
         /// </summary>
         public double InitialIntensityOffset { get; init; } = 3.10628;
 
-        public double MaxConfidence { get; init; } = 0.99;
+        /// <summary>
+        /// 置信度上限。到达后不再增长（几何公式本身只渐近于 1，这里硬性封顶）。
+        /// 0.95 之后区间宽度只随 σ 收缩而变窄，不再被置信水平放大。
+        /// </summary>
+        public double MaxConfidence { get; init; } = 0.95;
 
         /// <summary>
         /// 不对称程度：剩余不确定性中落在“下界之下”的比例。
@@ -80,7 +84,8 @@ namespace NewSanguo.GameLogic
     ///
     /// 1) 后验：θ ~ N(μ, σ²)，一次强度 t 的观察等价于 t 次 y = v + N(0, σ_obs²) 取样：
     ///    τ′ = 1/σ² + t/σ_obs²,  μ′ = (μ/σ² + t·v/σ_obs²)/τ′,  σ′² = 1/τ′
-    /// 2) 置信度：p(T) = 1 - 0.8^(T + T0)，T = Σt。T0 默认 3.1063 使开局为 50%。
+    /// 2) 置信度：p(T) = 1 - 0.8^(T + T0)，T = Σt，纯几何、无线性保底。
+    ///    T0 默认 3.1063 使开局为 50%；到 MaxConfidence（默认 0.95）后不再增长。
     /// 3) 区间：取后验 N(μ′, σ′²) 的 p(T) 水平可信区间，左右不对称：
     ///    低于下界的概率 a = (1-p)·Skew，高于上界的概率 b = (1-p)·(1-Skew)，
     ///    L = μ′ + σ′·Φ⁻¹(a),  U = μ′ + σ′·Φ⁻¹(1-b)。
@@ -118,7 +123,10 @@ namespace NewSanguo.GameLogic
             return new BeliefUpdateResult(belief, after, kalman);
         }
 
-        /// <summary>p(T) = 1 - base^(T + T0)，夹在 [0, MaxConfidence]。</summary>
+        /// <summary>
+        /// p(T) = 1 - base^(T + T0)，纯几何增长，无线性保底；
+        /// 到达 MaxConfidence（默认 0.95）后不再增长。
+        /// </summary>
         public static double Confidence(AbilityBelief belief, BeliefTuning tuning = null)
         {
             tuning ??= BeliefTuning.Default;
