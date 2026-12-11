@@ -311,12 +311,13 @@ public partial class Map3DRoot
 				int b = a + 1;
 				int c = a + s;
 				int d = c + 1;
+				// 顺时针绕序（Godot 正面约定）：从上方看为正面，法线朝上
 				idx[k++] = a;
-				idx[k++] = c;
-				idx[k++] = b;
 				idx[k++] = b;
 				idx[k++] = c;
+				idx[k++] = b;
 				idx[k++] = d;
+				idx[k++] = c;
 			}
 		}
 
