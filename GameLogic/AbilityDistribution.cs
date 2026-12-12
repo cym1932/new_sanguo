@@ -14,13 +14,25 @@ namespace NewSanguo.GameLogic
         /// <summary>累计任务强度 T = Σt。置信度由它决定。</summary>
         public double Intensity { get; }
 
+        /// <summary>
+        /// 歪斜程度：区间外剩余不确定性中，落在“下界之下”的比例。
+        /// 0.5 为对称；0.6 表示 50% 区间是“下方 30%、上方 20%”。
+        /// 每个武将、每项能力可以各自取值，创建时由外部传入。
+        /// </summary>
+        public double Skew { get; }
+
         public double Sd => Math.Sqrt(Variance);
 
-        public AbilityBelief(double mean, double variance, double intensity)
+        /// <summary>未指定歪斜程度时的默认值。</summary>
+        public const double DefaultSkew = 0.6;
+
+        public AbilityBelief(double mean, double variance, double intensity, double skew = DefaultSkew)
         {
             Mean = mean;
             Variance = variance > 0 ? variance : 1e-9;
             Intensity = intensity < 0 ? 0 : intensity;
+            // 夹到安全区间，避免某一侧尾部概率为 0 导致分位数取到无穷
+            Skew = skew < 0.01 ? 0.01 : (skew > 0.99 ? 0.99 : skew);
         }
     }
 
@@ -67,10 +79,12 @@ namespace NewSanguo.GameLogic
         public double MaxConfidence { get; init; } = 0.95;
 
         /// <summary>
-        /// 不对称程度：剩余不确定性中落在“下界之下”的比例。
+        /// 创建信念时的默认歪斜程度（剩余不确定性中落在“下界之下”的比例）。
         /// 0.5 = 对称；0.6 时，50% 置信区间为“下方 30%、上方 20%”。
+        /// 每名武将、每项能力可以各自不同，用 <c>Create(tuning, skew)</c> 传入；
+        /// 不传则用这里的值。
         /// </summary>
-        public double Skew { get; init; } = 0.6;
+        public double Skew { get; init; } = AbilityBelief.DefaultSkew;
 
         public int AbilityMin { get; init; } = 0;
         public int AbilityMax { get; init; } = 100;
@@ -109,11 +123,20 @@ namespace NewSanguo.GameLogic
     /// </summary>
     public static class AbilityBeliefModel
     {
-        /// <summary>开局信念：T=0，先验正态。</summary>
+        /// <summary>开局信念：T=0，先验正态；歪斜程度取参数里的默认值。</summary>
         public static AbilityBelief Create(BeliefTuning tuning = null)
         {
             tuning ??= BeliefTuning.Default;
-            return new AbilityBelief(tuning.PriorMean, tuning.PriorSd * tuning.PriorSd, 0);
+            return Create(tuning, tuning.Skew);
+        }
+
+        /// <summary>
+        /// 开局信念，并指定这名武将、这项能力的歪斜程度（可由外部数据传入）。
+        /// </summary>
+        public static AbilityBelief Create(BeliefTuning tuning, double skew)
+        {
+            tuning ??= BeliefTuning.Default;
+            return new AbilityBelief(tuning.PriorMean, tuning.PriorSd * tuning.PriorSd, 0, skew);
         }
 
         /// <summary>
@@ -148,7 +171,7 @@ namespace NewSanguo.GameLogic
             double variance = 1.0 / precision;
 
             double kalman = gain / precision;
-            var after = new AbilityBelief(mean, variance, belief.Intensity + t);
+            var after = new AbilityBelief(mean, variance, belief.Intensity + t, belief.Skew);
             return new BeliefUpdateResult(belief, after, kalman);
         }
 
@@ -180,8 +203,8 @@ namespace NewSanguo.GameLogic
             double p = Confidence(belief, tuning);
             double sd = belief.Sd;
 
-            double leftTail = (1.0 - p) * tuning.Skew;       // 低于下界的概率
-            double rightTail = (1.0 - p) * (1.0 - tuning.Skew); // 高于上界的概率
+            double leftTail = (1.0 - p) * belief.Skew;            // 低于下界的概率
+            double rightTail = (1.0 - p) * (1.0 - belief.Skew);   // 高于上界的概率
 
             double zLow = InvNormalCdf(leftTail);
             double zHigh = InvNormalCdf(1.0 - rightTail);
