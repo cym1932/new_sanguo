@@ -82,4 +82,7 @@ public class GeneralRecord
 	[JsonPropertyName("登场年龄")] public int DebutAge { get; set; }
 	[JsonPropertyName("growth_profile")] public GrowthProfile GrowthProfile { get; set; } = new();
 	[JsonPropertyName("属性")] public Dictionary<string, AttrData> Attributes { get; set; } = new();
+
+	/// <summary>隐藏属性：文化、道德、野心、勇气，取值 0~5 的固定值。</summary>
+	[JsonPropertyName("隐藏属性")] public Dictionary<string, int> Hidden { get; set; } = new();
 }

@@ -19,6 +19,7 @@ import openpyxl
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from name_split import split_name  # noqa: E402
 from add_initial_observation import initial_observation  # noqa: E402
+from add_hidden_attributes import culture, moral, ambition, courage  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "..", ".dsh-pyenv", "koei_san_data", "san11")
@@ -265,6 +266,8 @@ def main():
 
         intro_info = INTRO.get(g["id"], {})
         surname, given = split_name(name)
+        # 隐藏属性按最终属性与介绍推导（与 add_hidden_attributes.py 同一套规则）
+        view = {"name": name, "介绍": intro_info.get("介绍", ""), "属性": attrs}
         out.append({
             "id": g["id"],
             "name": name,
@@ -283,6 +286,12 @@ def main():
                     (is_female and a in female_attrs) or (short_lived and a in short_attrs))],
             },
             "属性": attrs,
+            "隐藏属性": {
+                "文化": culture(view),
+                "道德": moral(view),
+                "野心": ambition(view),
+                "勇气": courage(view),
+            },
         })
 
     for n in famous:

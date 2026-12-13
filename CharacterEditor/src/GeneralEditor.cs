@@ -15,6 +15,10 @@ namespace CharacterEditor;
 public partial class GeneralEditor : Control
 {
 	private static readonly string[] AttrNames = { "统率", "武力", "智力", "政治", "魅力" };
+	// 隐藏属性：0~5 的固定值，不做成长与观测
+	private static readonly string[] HiddenNames = { "文化", "道德", "野心", "勇气" };
+	private const int HiddenDefault = 2;
+	private SpinBox[] _hiddenSpins;
 	private static readonly string[] FieldNames =
 	{
 		"标准值", "初始值", "顶峰值", "顶峰到达时间", "上限", "衰减开始时间", "衰减结束时间", "衰减量",
@@ -287,6 +291,13 @@ public partial class GeneralEditor : Control
 		_debutEdit.Text = g.DebutYear?.ToString() ?? "";
 		_debutAgeEdit.Text = g.DebutAge.ToString();
 
+		for (int i = 0; i < HiddenNames.Length; i++)
+		{
+			int v = HiddenDefault;
+			if (g.Hidden != null && g.Hidden.TryGetValue(HiddenNames[i], out var hv)) v = hv;
+			_hiddenSpins[i].Value = v;
+		}
+
 		for (int a = 0; a < AttrNames.Length; a++)
 		{
 			g.Attributes.TryGetValue(AttrNames[a], out var attr);
@@ -308,6 +319,8 @@ public partial class GeneralEditor : Control
 		for (int f = 0; f < FieldNames.Length; f++)
 			for (int a = 0; a < AttrNames.Length; a++)
 				_attrSpins[f, a].Value = 0;
+		for (int i = 0; i < HiddenNames.Length; i++)
+			_hiddenSpins[i].Value = HiddenDefault;
 		_warnLabel.Text = "";
 		_applyBtn.Disabled = true;
 		_revertBtn.Disabled = true;
@@ -353,6 +366,10 @@ public partial class GeneralEditor : Control
 			for (int f = 0; f < FieldNames.Length; f++)
 				attr.Set(f, (int)_attrSpins[f, a].Value);
 		}
+
+		_selected.Hidden ??= new Dictionary<string, int>();
+		for (int i = 0; i < HiddenNames.Length; i++)
+			_selected.Hidden[HiddenNames[i]] = (int)_hiddenSpins[i].Value;
 
 		_warnLabel.Text = BuildWarnings(_selected);
 		_dirty = true;
@@ -481,6 +498,26 @@ public partial class GeneralEditor : Control
 		_lifeEdit = AddRow(basic, "寿命（留空=未知）");
 		_debutEdit = AddRow(basic, "登场年（留空=未知）");
 		_debutAgeEdit = AddRow(basic, "登场年龄");
+
+		detail.AddChild(new Label { Text = "隐藏属性（0~5，固定值）：" });
+		var hiddenGrid = new GridContainer { Columns = 4 };
+		detail.AddChild(hiddenGrid);
+		_hiddenSpins = new SpinBox[HiddenNames.Length];
+		for (int i = 0; i < HiddenNames.Length; i++)
+		{
+			hiddenGrid.AddChild(new Label { Text = HiddenNames[i] });
+			var spin = new SpinBox
+			{
+				MinValue = 0,
+				MaxValue = 5,
+				Step = 1,
+				Rounded = true,
+				Value = HiddenDefault,
+				CustomMinimumSize = new Vector2(90, 0),
+			};
+			_hiddenSpins[i] = spin;
+			hiddenGrid.AddChild(spin);
+		}
 
 		detail.AddChild(new Label { Text = "介绍：" });
 		_introEdit = new TextEdit { CustomMinimumSize = new Vector2(0, 110), WrapMode = TextEdit.LineWrappingMode.Boundary };
