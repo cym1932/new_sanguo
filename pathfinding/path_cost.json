@@ -1,0 +1,17 @@
+{
+  "terrain_multiplier": {
+    "plain": 1.0,
+    "mountain": 2.5,
+    "water": 3.0
+  },
+  "blocked_terrain": [
+    "ocean",
+    "plateau",
+    "impassable"
+  ],
+  "uphill_k": 2.0,
+  "downhill_k": 0.15,
+  "downhill_min": 0.4,
+  "altitude_k": 0.2,
+  "diagonal_cost": 1.41421356
+}

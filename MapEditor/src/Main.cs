@@ -59,6 +59,8 @@ public partial class Main : Control
 	{
 		CreateTheme();
 		BuildUi();
+		PathFinder.ConfigPath = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+			ProjectSettings.GlobalizePath("res://"), "..", "pathfinding", "path_cost.json"));
 
 		string dir = DefaultDataDir();
 		_dataDirEdit.Text = dir;

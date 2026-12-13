@@ -22,16 +22,37 @@ ASSETS = Path(__file__).resolve().parent.parent / "assets"
 # ---- 地形编码（与 map_terrain.bin 一致）----
 PLAIN, MOUNTAIN, WATER, OCEAN, PLATEAU, IMPASSABLE = range(6)
 TERRAIN_NAMES = ["平地", "山地", "水域", "海洋", "高原", "不可通行"]
-BLOCKED = {OCEAN, PLATEAU, IMPASSABLE}          # 不可移动
-TERRAIN_MUL = {PLAIN: 1.0, MOUNTAIN: 2.5, WATER: 3.0}  # 地形代价倍率
+TERRAIN_CODE = {"plain": PLAIN, "mountain": MOUNTAIN, "water": WATER,
+                "ocean": OCEAN, "plateau": PLATEAU, "impassable": IMPASSABLE}
 
-# ---- 高度代价参数 ----
-UP_K = 2.0        # 上坡：坡度倍率 = 1 + UP_K * dh²（dh 为高度等级差）
-DOWN_K = 0.15     # 下坡：坡度倍率 = 1 - DOWN_K * |dh|，不低于 DOWN_MIN（比平地更省）
+# ---- 代价参数：从 pathfinding/path_cost.json 读取（与编辑器共用）----
+CONFIG_PATH = Path(__file__).resolve().parent / "path_cost.json"
+BLOCKED = {OCEAN, PLATEAU, IMPASSABLE}
+TERRAIN_MUL = {PLAIN: 1.0, MOUNTAIN: 2.5, WATER: 3.0}
+UP_K = 2.0        # 上坡：坡度倍率 = 1 + UP_K * dh²
+DOWN_K = 0.15     # 下坡：坡度倍率 = 1 - DOWN_K * |dh|，不低于 DOWN_MIN
 DOWN_MIN = 0.4
-ALT_K = 0.2       # 海拔倍率：目标格的高度等级越高，代价越大 = 1 + ALT_K * level
-
+ALT_K = 0.2       # 海拔：目标格倍率 = 1 + ALT_K * 高度等级
 SQRT2 = math.sqrt(2.0)
+
+
+def load_cost_config(path=CONFIG_PATH):
+    """读取代价参数 JSON，更新模块级参数。文件缺失时保持默认值。"""
+    import json
+    global BLOCKED, TERRAIN_MUL, UP_K, DOWN_K, DOWN_MIN, ALT_K, SQRT2
+    if not Path(path).exists():
+        return
+    cfg = json.loads(Path(path).read_text(encoding="utf-8"))
+    TERRAIN_MUL = {TERRAIN_CODE[k]: float(v) for k, v in cfg["terrain_multiplier"].items()}
+    BLOCKED = {TERRAIN_CODE[k] for k in cfg["blocked_terrain"]}
+    UP_K = float(cfg["uphill_k"])
+    DOWN_K = float(cfg["downhill_k"])
+    DOWN_MIN = float(cfg["downhill_min"])
+    ALT_K = float(cfg["altitude_k"])
+    SQRT2 = float(cfg["diagonal_cost"])
+
+
+load_cost_config()
 
 
 class MapGrid:
@@ -125,9 +146,11 @@ def find_path(grid, start, goal):
     best[s] = 0.0
 
     # 启发函数：每单位距离的最小代价为 DOWN_MIN（平地、下坡、低海拔时取得）
+    min_factor = min([1.0, DOWN_MIN] + [m for t, m in TERRAIN_MUL.items() if t not in BLOCKED])
+
     def h(idx):
         x, y = grid.xy(idx)
-        return DOWN_MIN * octile(x - gx, y - gy)
+        return min_factor * octile(x - gx, y - gy)
 
     heap = [(h(s), 0.0, s)]
     neighbors = [(-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0),

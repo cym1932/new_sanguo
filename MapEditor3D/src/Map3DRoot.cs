@@ -75,6 +75,8 @@ public partial class Map3DRoot : Node3D
 	public override void _Ready()
 	{
 		_dataDir = ResolveDataDir();
+		PathFinder.ConfigPath = Path.GetFullPath(Path.Combine(
+			ProjectSettings.GlobalizePath("res://"), "..", "pathfinding", "path_cost.json"));
 		BuildEnvironment();
 		BuildCamera();
 		BuildWorldNodes();
