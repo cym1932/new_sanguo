@@ -18,6 +18,7 @@ public partial class GeneralEditor : Control
 	private static readonly string[] FieldNames =
 	{
 		"标准值", "初始值", "顶峰值", "顶峰到达时间", "上限", "衰减开始时间", "衰减结束时间", "衰减量",
+		"初始均值", "初始标准差",
 	};
 	// 表格中“属性”列显示哪个字段（下拉框选择）
 	private static readonly string[] DisplayChoices = { "标准值", "初始值", "顶峰值", "上限" };

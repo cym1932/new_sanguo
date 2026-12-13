@@ -18,6 +18,7 @@ import openpyxl
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from name_split import split_name  # noqa: E402
+from add_initial_observation import initial_observation  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "..", ".dsh-pyenv", "koei_san_data", "san11")
@@ -245,6 +246,9 @@ def main():
             early = (is_female and a in female_attrs) or (short_lived and a in short_attrs)
             mods["early"] = early
             attrs[a] = compute_attribute(S[a], generic[a], debut_age, mods)
+            mean0, sd0 = initial_observation(g["id"], a, S[a])
+            attrs[a]["初始均值"] = mean0
+            attrs[a]["初始标准差"] = sd0
             if mods["main"]:
                 report["main_" + a] += 1
             if early:

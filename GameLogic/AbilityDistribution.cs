@@ -140,6 +140,23 @@ namespace NewSanguo.GameLogic
         }
 
         /// <summary>
+        /// 用武将数据里记录的「初始均值」「初始标准差」创建信念。
+        /// 每名武将、每项属性各有自己的初始观测，取代统一的 50 / 25。
+        /// </summary>
+        public static AbilityBelief CreateFromInitial(
+            double initialMean,
+            double initialSd,
+            double skew = AbilityBelief.DefaultSkew,
+            BeliefTuning tuning = null)
+        {
+            tuning ??= BeliefTuning.Default;
+            double mean = initialMean < tuning.AbilityMin ? tuning.AbilityMin
+                        : (initialMean > tuning.AbilityMax ? tuning.AbilityMax : initialMean);
+            double sd = initialSd > 1e-6 ? initialSd : tuning.PriorSd;
+            return new AbilityBelief(mean, sd * sd, 0, skew);
+        }
+
+        /// <summary>
         /// 本次观察实际使用的观测噪声：σ_obs = max(ratio·σ, min)；
         /// ratio ≤ 0 时退回固定 <see cref="BeliefTuning.ObservationSd"/>。
         /// </summary>

@@ -18,6 +18,12 @@ public class AttrData
 	[JsonPropertyName("衰减结束时间")] public int DecayEnd { get; set; }
 	[JsonPropertyName("衰减量")] public int DecayAmount { get; set; }
 
+	/// <summary>玩家开局时对该属性的初始观测均值。</summary>
+	[JsonPropertyName("初始均值")] public int InitialMean { get; set; }
+
+	/// <summary>玩家开局时对该属性的初始观测标准差。</summary>
+	[JsonPropertyName("初始标准差")] public int InitialSd { get; set; }
+
 	/// <summary>按字段索引读取：与 GeneralEditor.FieldNames 顺序一致。</summary>
 	public int Get(int index) => index switch
 	{
@@ -29,6 +35,8 @@ public class AttrData
 		5 => DecayStart,
 		6 => DecayEnd,
 		7 => DecayAmount,
+		8 => InitialMean,
+		9 => InitialSd,
 		_ => 0,
 	};
 
@@ -44,6 +52,8 @@ public class AttrData
 			case 5: DecayStart = value; break;
 			case 6: DecayEnd = value; break;
 			case 7: DecayAmount = value; break;
+			case 8: InitialMean = value; break;
+			case 9: InitialSd = value; break;
 		}
 	}
 }
