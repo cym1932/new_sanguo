@@ -49,6 +49,7 @@ public partial class Map3DRoot
 		_toolOpt.AddItem("地形画笔", 1);
 		_toolOpt.AddItem("高度画笔", 2);
 		_toolOpt.AddItem("新建城池（点格子）", 3);
+		_toolOpt.AddItem("寻路测试", 4);
 		_toolOpt.ItemSelected += i => SetTool((ToolMode)(int)i);
 		box.AddChild(_toolOpt);
 
@@ -143,8 +144,10 @@ public partial class Map3DRoot
 	private void SetTool(ToolMode t)
 	{
 		_tool = t;
+		ClearPath();
 		string hint = t switch
 		{
+			ToolMode.PathTest => "寻路测试：先点起点，再点终点，即显示路线与总长度、总代价；再次点击清除。",
 			ToolMode.Inspect => "查看：左键点击或长按选格；落在城池上会选中该城。",
 			ToolMode.TerrainBrush => "地形画笔：左键按住拖动连续涂抹所选地形（正方形画笔，边长见“边长”）。",
 			ToolMode.HeightBrush => "高度画笔：左键按住拖动连续设置所选高度等级（正方形画笔，边长见“边长”）。",

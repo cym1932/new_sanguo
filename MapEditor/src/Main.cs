@@ -172,6 +172,7 @@ public partial class Main : Control
 		content.AddChild(_view);
 		_view.CellSelected += OnCellSelected;
 		_view.CellPainted += OnCellPainted;
+		_view.PathStatusChanged += SetStatus;
 
 		// ---- 右侧面板 ----
 		var panel = new PanelContainer { CustomMinimumSize = new Vector2(390, 0) };
@@ -207,6 +208,7 @@ public partial class Main : Control
 		_toolOption.AddItem("地形画笔");
 		_toolOption.AddItem("高度画笔");
 		_toolOption.AddItem("行政区划画笔");
+		_toolOption.AddItem("寻路测试");
 		_toolOption.ItemSelected += OnToolSelected;
 		vbox.AddChild(_toolOption);
 
@@ -642,6 +644,7 @@ public partial class Main : Control
 	{
 		if (_view == null)
 			return;
+		_view.ClearPath(); // 切换工具即清除寻路显示
 		_view.Tool = (MapView.ToolKind)index;
 
 		string tip = index switch
@@ -650,6 +653,7 @@ public partial class Main : Control
 			1 => "工具：地形画笔（左键涂抹当前地形）",
 			2 => "工具：高度画笔（左键涂抹当前高度）",
 			3 => "工具：行政区划画笔（左键把格子改到所选郡）",
+			4 => "工具：寻路测试（先点起点，再点终点）",
 			_ => "",
 		};
 		SetStatus(tip);

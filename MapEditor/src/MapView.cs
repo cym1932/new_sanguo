@@ -14,11 +14,22 @@ public partial class MapView : Control
 		Pan = 0,
 		TerrainBrush = 1,
 		HeightBrush = 2,
-		AdminBrush = 3
+		AdminBrush = 3,
+		PathTest = 4
 	}
+
+	// 寻路测试：起点、终点与计算结果
+	private int _pathSx = -1;
+	private int _pathSy = -1;
+	private List<(int x, int lat)> _path;
+	private float _pathCost;
+	private double _pathKm;
+	private static readonly Color PathLineColor = new Color(1f, 0.45f, 0.1f);
 
 	public event Action<int, int> CellSelected;
 	public event Action<int, int> CellPainted;
+	/// <summary>寻路状态文字变化时触发（供状态栏显示）。</summary>
+	public event Action<string> PathStatusChanged;
 
 	public ToolKind Tool { get; set; } = ToolKind.Pan;
 	public byte BrushTerrain { get; set; } = 2;
@@ -84,6 +95,10 @@ public partial class MapView : Control
 		_hoverX = -1;
 		_hoverY = -1;
 		_fitted = false;
+		_pathSx = -1;
+		_pathSy = -1;
+		_path = null;
+		_pathError = null;
 
 		_image = Image.CreateEmpty(data.Width, data.Height, false, Image.Format.Rgba8);
 		for (int lat = 0; lat < data.Height; lat++)
@@ -271,6 +286,12 @@ public partial class MapView : Control
 		{
 			if (mb.Pressed)
 			{
+				if (Tool == ToolKind.PathTest)
+				{
+					if (cell.Ok)
+						PathClick(cell.X, cell.Y);
+					return;
+				}
 				if (Tool == ToolKind.Pan)
 				{
 					BeginPan(local);
@@ -529,7 +550,110 @@ public partial class MapView : Control
 			DrawBoundaries();
 		DrawCities();
 		DrawSelection();
+		DrawPath();
 		DrawMapBorder(mapRect);
+	}
+
+	// ------------------------------------------------------------
+	// 寻路测试
+	// ------------------------------------------------------------
+
+	/// <summary>寻路测试：第一次点击为起点，第二次为终点并计算；路线显示时再次点击清除。</summary>
+	private void PathClick(int x, int lat)
+	{
+		if (_path != null)
+		{
+			ClearPath();
+			return;
+		}
+
+		if (_pathSx < 0)
+		{
+			_pathSx = x;
+			_pathSy = lat;
+			QueueRedraw();
+			PathStatusChanged?.Invoke(PathStatusText());
+			return;
+		}
+
+		if (!PathFinder.Find(_data, _pathSx, _pathSy, x, lat, out var path, out float cost, out string error))
+		{
+			_pathError = error;
+			QueueRedraw();
+			PathStatusChanged?.Invoke(PathStatusText());
+			return;
+		}
+
+		_pathError = null;
+		_path = path;
+		_pathCost = cost;
+		_pathKm = PathFinder.LengthKm(_data, path);
+		QueueRedraw();
+		PathStatusChanged?.Invoke(PathStatusText());
+	}
+
+	private string _pathError;
+
+	/// <summary>清除寻路的起点、终点、路线与标注。</summary>
+	public void ClearPath()
+	{
+		_pathSx = -1;
+		_pathSy = -1;
+		_path = null;
+		_pathError = null;
+		QueueRedraw();
+		PathStatusChanged?.Invoke(PathStatusText());
+	}
+
+	/// <summary>当前寻路的提示文字（供状态栏显示）。</summary>
+	public string PathStatusText()
+	{
+		if (_pathError != null)
+			return "寻路失败：" + _pathError;
+		if (_path != null)
+			return $"寻路完成：总长度 {_pathKm:F0} 公里，总代价 {_pathCost:F1}。再次点击清除。";
+		if (_pathSx >= 0)
+			return $"已选定起点 ({_pathSx}, {_pathSy})，请点击终点。";
+		return "寻路测试：先点起点，再点终点。";
+	}
+
+	private Vector2 CellCenterPx(int x, int lat)
+	{
+		int row = _data.DisplayRow(lat);
+		return new Vector2(_offset.X + (x + 0.5f) * _zoom, _offset.Y + (row + 0.5f) * _zoom);
+	}
+
+	private void DrawPath()
+	{
+		if (_data == null)
+			return;
+
+		float r = Mathf.Clamp(_zoom * 0.5f, 3f, 14f);
+		if (_pathSx >= 0)
+			DrawCircle(CellCenterPx(_pathSx, _pathSy), r, new Color(0.3f, 1f, 0.3f));
+
+		if (_path == null)
+			return;
+
+		var pts = new Vector2[_path.Count];
+		for (int i = 0; i < _path.Count; i++)
+			pts[i] = CellCenterPx(_path[i].x, _path[i].lat);
+
+		if (pts.Length >= 2)
+			DrawPolyline(pts, PathLineColor, Mathf.Clamp(_zoom * 0.45f, 2f, 8f), true);
+
+		DrawCircle(pts[pts.Length - 1], r, new Color(1f, 0.25f, 0.25f));
+
+		// 在路线中点标注总长度与总代价
+		Vector2 mid = pts[pts.Length / 2];
+		string l1 = $"总长度 {_pathKm:F0} 公里";
+		string l2 = $"总代价 {_pathCost:F1}";
+		float w = Mathf.Max(_font.GetStringSize(l1, HorizontalAlignment.Left, -1, 16).X,
+			_font.GetStringSize(l2, HorizontalAlignment.Left, -1, 16).X) + 12f;
+		var box = new Rect2(mid + new Vector2(10f, -40f), new Vector2(w, 42f));
+		DrawRect(box, new Color(0f, 0f, 0f, 0.7f));
+		DrawString(_font, box.Position + new Vector2(6f, 17f), l1, HorizontalAlignment.Left, -1, 16, Colors.White);
+		DrawString(_font, box.Position + new Vector2(6f, 36f), l2, HorizontalAlignment.Left, -1, 16, PathLineColor);
 	}
 
 	private void DrawMapBorder(Rect2 rect)

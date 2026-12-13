@@ -11,10 +11,10 @@ namespace MapEditor3D;
 public partial class Map3DRoot
 {
 	/// <summary>高度等级 0~6 对应的顶面高度（世界单位，1 单位 = 1 格）。</summary>
-	private static readonly float[] LevelHeights = { 0.5f, 1.0f, 2.0f, 3.5f, 5.0f, 6.5f, 8.5f };
+	private static readonly float[] LevelHeights = { 0.5f, 1.0f, 1.5f, 2.0f, 2.5f, 3.5f, 4.5f };
 	private const float PlateauHeight = 11.0f;
 	/// <summary>水域相对同等级陆地下沉的高度。</summary>
-	private const float WaterDip = 0.4f;
+	private const float WaterDip = 0.25f;
 	/// <summary>海洋相对同等级陆地下沉的高度。</summary>
 	private const float OceanDip = 0.6f;
 
@@ -108,6 +108,7 @@ public partial class Map3DRoot
 		AddChild(_waterMi);
 
 		BuildBorderNodes();
+		BuildPathNodes();
 
 		// 岩石（不可通行、高原边缘）。平原与山地暂不放装饰。
 		_rockMesh = new SphereMesh { Radius = 0.5f, Height = 0.8f, RadialSegments = 6, Rings = 3 };

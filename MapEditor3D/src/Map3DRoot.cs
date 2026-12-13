@@ -12,6 +12,7 @@ public enum ToolMode
 	TerrainBrush = 1,
 	HeightBrush = 2,
 	NewCity = 3,
+	PathTest = 4,
 }
 
 /// <summary>
@@ -474,6 +475,9 @@ public partial class Map3DRoot : Node3D
 			case ToolMode.NewCity:
 				CreateCityAt(cx, lat);
 				break;
+			case ToolMode.PathTest:
+				HandlePathClick(cx, lat);
+				break;
 		}
 	}
 
@@ -751,6 +755,7 @@ public partial class Map3DRoot : Node3D
 		_leftDragging = false;
 		_painting = false;
 		_dirty = false;
+		ClearPath();
 
 		RebuildTerrain();
 		RebuildCities();
