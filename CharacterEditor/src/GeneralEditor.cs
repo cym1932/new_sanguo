@@ -65,9 +65,7 @@ public partial class GeneralEditor : Control
 		public Func<GeneralRecord, IComparable> Key;
 	}
 
-	// 表格中第一个属性列的索引：0姓 1名 2字 3登场年龄 4出生年 5寿命 之后是五项属性
-	private const int AttrStartColumn = 6;
-
+	// 表格列顺序：0姓 1名 2字 3登场年龄 4出生年 5寿命 6~10五项属性 11~14隐藏属性
 	public override void _Ready()
 	{
 		_columns = BuildColumns();
@@ -163,6 +161,16 @@ public partial class GeneralEditor : Control
 				Key = g => AttrValue(g, attr),
 			});
 		}
+		// 隐藏属性同样进表格，可排序
+		foreach (var hidden in HiddenNames)
+		{
+			cols.Add(new Column
+			{
+				Title = hidden,
+				Text = g => HiddenValue(g, hidden).ToString(),
+				Key = g => HiddenValue(g, hidden),
+			});
+		}
 		return cols.ToArray();
 	}
 
@@ -172,6 +180,12 @@ public partial class GeneralEditor : Control
 	{
 		if (g.Attributes == null || !g.Attributes.TryGetValue(attr, out var a)) return 0;
 		return a.Get(DisplayFieldIndex[_displayIndex]);
+	}
+
+	private static int HiddenValue(GeneralRecord g, string name)
+	{
+		if (g.Hidden != null && g.Hidden.TryGetValue(name, out var v)) return v;
+		return HiddenDefault;
 	}
 
 	// ---------- 表格构建与排序 ----------
@@ -221,7 +235,6 @@ public partial class GeneralEditor : Control
 		for (int c = 0; c < _columns.Length; c++)
 		{
 			var title = _columns[c].Title;
-			if (c >= AttrStartColumn) title += $"（{DisplayChoices[_displayIndex]}）";
 			if (c == _sortCol) title += _sortAsc ? " ▲" : " ▼";
 			_tree.SetColumnTitle(c, title);
 		}
