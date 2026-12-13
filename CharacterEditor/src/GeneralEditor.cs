@@ -382,6 +382,21 @@ public partial class GeneralEditor : Control
 		if (_selected != null) LoadDetail(_selected);
 	}
 
+	/// <summary>
+	/// 整项调整：标准值、初始值、顶峰值、上限同加 delta，衰减量加 delta/5（即 ±2）。
+	/// 只改面板上的数字，仍需点“应用修改”才写入数据。
+	/// </summary>
+	private void AdjustAttribute(int attrIndex, int delta)
+	{
+		foreach (int f in new[] { 0, 1, 2, 4 }) // 标准值、初始值、顶峰值、上限
+		{
+			var spin = _attrSpins[f, attrIndex];
+			spin.Value = Math.Clamp(spin.Value + delta, spin.MinValue, spin.MaxValue);
+		}
+		var decay = _attrSpins[7, attrIndex]; // 衰减量
+		decay.Value = Math.Clamp(decay.Value + delta / 5, 0, decay.MaxValue);
+	}
+
 	private static bool TryParseOptionalInt(string text, out int? value)
 	{
 		value = null;
@@ -528,6 +543,21 @@ public partial class GeneralEditor : Control
 		detail.AddChild(grid);
 		grid.AddChild(new Label { Text = "项目" });
 		foreach (var attr in AttrNames) grid.AddChild(new Label { Text = attr });
+
+		// 整项调整：每项属性一组 +10 / -10
+		grid.AddChild(new Label { Text = "整项调整" });
+		for (int a = 0; a < AttrNames.Length; a++)
+		{
+			int index = a;
+			var box = new HBoxContainer();
+			var plus = new Button { Text = "+10", CustomMinimumSize = new Vector2(46, 0) };
+			plus.Pressed += () => AdjustAttribute(index, 10);
+			var minus = new Button { Text = "-10", CustomMinimumSize = new Vector2(46, 0) };
+			minus.Pressed += () => AdjustAttribute(index, -10);
+			box.AddChild(plus);
+			box.AddChild(minus);
+			grid.AddChild(box);
+		}
 
 		_attrSpins = new SpinBox[FieldNames.Length, AttrNames.Length];
 		for (int f = 0; f < FieldNames.Length; f++)
