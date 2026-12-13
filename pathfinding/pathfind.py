@@ -41,6 +41,7 @@ def load_cost_config(path=CONFIG_PATH):
     """读取代价参数 JSON，更新模块级参数。文件缺失时保持默认值。"""
     import json
     global BLOCKED, TERRAIN_MUL, PLAIN_BY_HEIGHT, UP_K, DOWN_K, DOWN_MIN, ALT_K, SQRT2
+    global ENTER_WATER_EXTRA, LEAVE_WATER_EXTRA
     if not Path(path).exists():
         return
     cfg = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -53,6 +54,8 @@ def load_cost_config(path=CONFIG_PATH):
     DOWN_MIN = float(cfg["downhill_min"])
     ALT_K = float(cfg["altitude_k"])
     SQRT2 = float(cfg["diagonal_cost"])
+    ENTER_WATER_EXTRA = float(cfg["enter_water_extra"])
+    LEAVE_WATER_EXTRA = float(cfg["leave_water_extra"])
 
 
 load_cost_config()
@@ -178,7 +181,15 @@ def find_path(grid, start, goal):
             nb = ny * W + nx
             if closed[nb] or not grid.passable(nb):
                 continue
-            ng = gc + step_cost(grid, cur, nb, dist)
+            # 水陆交界：进入或离开水域时，目标格高度不能高于出发格；并附加额外代价
+            extra = 0.0
+            cur_water = grid.terrain[cur] == WATER
+            nb_water = grid.terrain[nb] == WATER
+            if cur_water != nb_water:
+                if grid.level[nb] > grid.level[cur]:
+                    continue
+                extra = ENTER_WATER_EXTRA if nb_water else LEAVE_WATER_EXTRA
+            ng = gc + step_cost(grid, cur, nb, dist) + extra
             if ng < best[nb]:
                 best[nb] = ng
                 came[nb] = cur

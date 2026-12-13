@@ -38,6 +38,14 @@ public sealed class PathCostConfig
 
 	[JsonPropertyName("diagonal_cost")]
 	public float DiagonalCost { get; set; } = 1.41421356f;
+
+	/// <summary>从陆地进入水域时额外增加的代价。</summary>
+	[JsonPropertyName("enter_water_extra")]
+	public float EnterWaterExtra { get; set; } = 2.0f;
+
+	/// <summary>从水域离开到陆地时额外增加的代价。</summary>
+	[JsonPropertyName("leave_water_extra")]
+	public float LeaveWaterExtra { get; set; } = 1.0f;
 }
 
 /// <summary>
@@ -57,6 +65,9 @@ public static class PathFinder
 	private static float[] _plainByHeight = new float[7];
 	private static bool[] _blocked = new bool[6];
 	private static float _diag = 1.41421356f;
+	private static float _enterWaterExtra;
+	private static float _leaveWaterExtra;
+	private const byte WaterCode = 2;
 	private static float _minFactor = 0.4f;
 
 	private static readonly Dictionary<string, int> TerrainCode = new()
@@ -116,6 +127,8 @@ public static class PathFinder
 				_blocked[code] = true;
 
 		_diag = cfg.DiagonalCost;
+		_enterWaterExtra = cfg.EnterWaterExtra;
+		_leaveWaterExtra = cfg.LeaveWaterExtra;
 
 		_plainByHeight = new float[7];
 		for (int i = 0; i < 7; i++)
@@ -232,7 +245,18 @@ public static class PathFinder
 				if (closed[nb] || IsBlocked(d.Terrain[nb]))
 					continue;
 
-				float ng = gc + StepCost(d, cur, nb, ndist[k]);
+				// 水陆交界：进入或离开水域时，目标格高度不能高于出发格；并附加额外代价
+				float extra = 0f;
+				bool curWater = d.Terrain[cur] == WaterCode;
+				bool nbWater = d.Terrain[nb] == WaterCode;
+				if (curWater != nbWater)
+				{
+					if (Level(d, nb) > Level(d, cur))
+						continue;
+					extra = nbWater ? _enterWaterExtra : _leaveWaterExtra;
+				}
+
+				float ng = gc + StepCost(d, cur, nb, ndist[k]) + extra;
 				if (ng < best[nb])
 				{
 					best[nb] = ng;
