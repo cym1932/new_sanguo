@@ -1,6 +1,6 @@
 {
+  "plain_by_height": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
   "terrain_multiplier": {
-    "plain": 1.0,
     "mountain": 2.5,
     "water": 3.0
   },

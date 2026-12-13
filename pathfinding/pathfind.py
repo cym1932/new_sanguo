@@ -28,7 +28,8 @@ TERRAIN_CODE = {"plain": PLAIN, "mountain": MOUNTAIN, "water": WATER,
 # ---- 代价参数：从 pathfinding/path_cost.json 读取（与编辑器共用）----
 CONFIG_PATH = Path(__file__).resolve().parent / "path_cost.json"
 BLOCKED = {OCEAN, PLATEAU, IMPASSABLE}
-TERRAIN_MUL = {PLAIN: 1.0, MOUNTAIN: 2.5, WATER: 3.0}
+PLAIN_BY_HEIGHT = [1.0] * 7
+TERRAIN_MUL = {MOUNTAIN: 2.5, WATER: 3.0}
 UP_K = 2.0        # 上坡：坡度倍率 = 1 + UP_K * dh²
 DOWN_K = 0.15     # 下坡：坡度倍率 = 1 - DOWN_K * |dh|，不低于 DOWN_MIN
 DOWN_MIN = 0.4
@@ -39,10 +40,12 @@ SQRT2 = math.sqrt(2.0)
 def load_cost_config(path=CONFIG_PATH):
     """读取代价参数 JSON，更新模块级参数。文件缺失时保持默认值。"""
     import json
-    global BLOCKED, TERRAIN_MUL, UP_K, DOWN_K, DOWN_MIN, ALT_K, SQRT2
+    global BLOCKED, TERRAIN_MUL, PLAIN_BY_HEIGHT, UP_K, DOWN_K, DOWN_MIN, ALT_K, SQRT2
     if not Path(path).exists():
         return
     cfg = json.loads(Path(path).read_text(encoding="utf-8"))
+    PLAIN_BY_HEIGHT = [float(v) for v in cfg["plain_by_height"]][:7]
+    PLAIN_BY_HEIGHT += [1.0] * (7 - len(PLAIN_BY_HEIGHT))
     TERRAIN_MUL = {TERRAIN_CODE[k]: float(v) for k, v in cfg["terrain_multiplier"].items()}
     BLOCKED = {TERRAIN_CODE[k] for k in cfg["blocked_terrain"]}
     UP_K = float(cfg["uphill_k"])
@@ -111,7 +114,11 @@ def step_cost(grid, a, b, dist):
     else:
         slope = 1.0
     altitude = 1.0 + ALT_K * lb
-    terrain = TERRAIN_MUL.get(grid.terrain[b], 1.0)
+    # 平地按目标格高度等级取各自代价；其他地形取地形倍率
+    if grid.terrain[b] == PLAIN:
+        terrain = PLAIN_BY_HEIGHT[lb]
+    else:
+        terrain = TERRAIN_MUL.get(grid.terrain[b], 1.0)
     return dist * terrain * slope * altitude
 
 
@@ -146,7 +153,7 @@ def find_path(grid, start, goal):
     best[s] = 0.0
 
     # 启发函数：每单位距离的最小代价为 DOWN_MIN（平地、下坡、低海拔时取得）
-    min_factor = min([1.0, DOWN_MIN] + [m for t, m in TERRAIN_MUL.items() if t not in BLOCKED])
+    min_factor = min([1.0, DOWN_MIN] + PLAIN_BY_HEIGHT + [m for t, m in TERRAIN_MUL.items() if t not in BLOCKED])
 
     def h(idx):
         x, y = grid.xy(idx)

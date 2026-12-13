@@ -10,10 +10,13 @@ namespace MapEditor;
 /// <summary>寻路代价参数，对应 pathfinding/path_cost.json。</summary>
 public sealed class PathCostConfig
 {
+	/// <summary>平地代价，下标为目标格高度等级 0~6。</summary>
+	[JsonPropertyName("plain_by_height")]
+	public float[] PlainByHeight { get; set; } = { 1f, 1f, 1f, 1f, 1f, 1f, 1f };
+
 	[JsonPropertyName("terrain_multiplier")]
 	public Dictionary<string, float> TerrainMultiplier { get; set; } = new()
 	{
-		["plain"] = 1.0f,
 		["mountain"] = 2.5f,
 		["water"] = 3.0f,
 	};
@@ -51,6 +54,7 @@ public static class PathFinder
 
 	private static DateTime _configStamp = DateTime.MinValue;
 	private static float[] _terrainMul = new float[6];
+	private static float[] _plainByHeight = new float[7];
 	private static bool[] _blocked = new bool[6];
 	private static float _diag = 1.41421356f;
 	private static float _minFactor = 0.4f;
@@ -113,11 +117,17 @@ public static class PathFinder
 
 		_diag = cfg.DiagonalCost;
 
+		_plainByHeight = new float[7];
+		for (int i = 0; i < 7; i++)
+			_plainByHeight[i] = cfg.PlainByHeight != null && i < cfg.PlainByHeight.Length ? cfg.PlainByHeight[i] : 1f;
+
 		// 启发函数的每单位距离下界：取所有可通行地形倍率、下坡下限、海拔下限（1）中的最小值
 		float min = Math.Min(1f, cfg.DownhillMin);
 		for (int i = 0; i < 6; i++)
-			if (!_blocked[i])
+			if (!_blocked[i] && i != 0)
 				min = Math.Min(min, _terrainMul[i]);
+		foreach (float p in _plainByHeight)
+			min = Math.Min(min, p);
 		_minFactor = min;
 	}
 
@@ -138,7 +148,10 @@ public static class PathFinder
 		else if (dh < 0) slope = Math.Max(Config.DownhillMin, 1f - Config.DownhillK * (-dh));
 		else slope = 1f;
 		float altitude = 1f + Config.AltitudeK * lb;
-		return dist * TerrainMul(d.Terrain[b]) * slope * altitude;
+		byte tb = d.Terrain[b];
+		// 平地按目标格高度等级取各自代价；其他地形取地形倍率
+		float terrain = tb == 0 ? _plainByHeight[lb] : TerrainMul(tb);
+		return dist * terrain * slope * altitude;
 	}
 
 	private static float Octile(int dx, int dy)
